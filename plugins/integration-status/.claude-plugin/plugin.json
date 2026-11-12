@@ -1,0 +1,9 @@
+{
+  "name": "integration-status",
+  "version": "1.0.0",
+  "description": "Frontend/backend integration tracking for Turborepo monorepos: a typed @scope/integration-status package (modules per app + backend asks with where/what/why), a generated markdown doc checked by lint, a flag-gated /integration-status page per app, and a Stop hook that blocks until wiring commits are followed by a docs(integration-status) log commit.",
+  "author": {
+    "name": "Akinloluwa Gideon Adeniran"
+  },
+  "keywords": ["integration", "status", "monorepo", "turborepo", "backend", "api"]
+}

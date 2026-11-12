@@ -1,0 +1,159 @@
+'use client';
+
+import * as React from 'react';
+
+import { Check, Copy } from 'lucide-react';
+import { cn } from '__SCOPE__/ui/lib/utils';
+import { Button } from '__SCOPE__/ui/components/button';
+import { APP_NAMES } from '__SCOPE__/integration-status/labels';
+import type { ReportAsk } from '__SCOPE__/integration-status/types';
+import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
+import { IntegrationAskBadges } from '__SCOPE__/ui/components/integration-status-badges';
+
+/** The ask as plain text, ready to paste into a chat or a ticket. */
+function askText(ask: ReportAsk): string {
+  return [
+    ask.title,
+    `Where: ${ask.where.join(', ')}`,
+    `What: ${ask.what}`,
+    `Why: ${ask.why}`,
+    ...(ask.details ?? []).map((detail) => `- ${detail}`),
+  ].join('\n');
+}
+
+const LABEL =
+  'text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase';
+
+interface IntegrationStatusAskCardProps extends React.ComponentProps<'article'> {
+  ask: ReportAsk;
+  /** Opens a module on the Modules tab. */
+  onOpenModule: (moduleId: string) => void;
+}
+
+/**
+ * One ask: where, what and why, the modules it blocks here and the other apps
+ * it touches. `id="ask-<id>"` makes it linkable; `target:` rings it when the
+ * link is opened.
+ */
+function IntegrationStatusAskCard({
+  ask,
+  onOpenModule,
+  className,
+  ...props
+}: IntegrationStatusAskCardProps) {
+  const [copied, setCopied] = React.useState(false);
+
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(askText(ask));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard refused (insecure origin): the text stays selectable.
+    }
+  }
+
+  return (
+    <article
+      id={`ask-${ask.id}`}
+      aria-labelledby={`ask-${ask.id}-title`}
+      className={cn(
+        'flex scroll-mt-4 flex-col gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground outline-none target:ring-2 target:ring-ring sm:p-5',
+        className,
+      )}
+      {...props}
+    >
+      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <IntegrationAskBadges
+            priority={ask.priority}
+            kind={ask.kind}
+            product={ask.audience === 'product'}
+          />
+          <h3
+            id={`ask-${ask.id}-title`}
+            className="text-base leading-snug font-bold text-balance"
+          >
+            <a href={`#ask-${ask.id}`} className="hover:underline">
+              {ask.title}
+            </a>
+          </h3>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void copy()}
+          className="shrink-0 self-start"
+        >
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+          {copied ? 'Copied' : 'Copy ask'}
+        </Button>
+      </header>
+
+      <dl className="grid gap-3 text-sm sm:grid-cols-[88px_minmax(0,1fr)] sm:gap-x-4">
+        <dt className={LABEL}>Where</dt>
+        <dd className="flex min-w-0 flex-wrap gap-1.5">
+          {ask.where.map((place) => (
+            <code
+              key={place}
+              className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs break-all text-foreground"
+            >
+              {place}
+            </code>
+          ))}
+        </dd>
+        <dt className={LABEL}>What</dt>
+        <dd className="min-w-0 leading-relaxed">
+          <IntegrationStatusText text={ask.what} />
+        </dd>
+        <dt className={LABEL}>Why</dt>
+        <dd className="min-w-0 leading-relaxed text-muted-foreground">
+          <IntegrationStatusText text={ask.why} />
+          {ask.details?.length ? (
+            <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+              {ask.details.map((detail) => (
+                <li key={detail}>
+                  <IntegrationStatusText text={detail} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </dd>
+        {ask.modules.length ? (
+          <>
+            <dt className={LABEL}>Blocks</dt>
+            <dd className="flex min-w-0 flex-wrap gap-1.5">
+              {ask.modules.map((module) => (
+                <Button
+                  key={module.id}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onOpenModule(module.id)}
+                  className="h-7 rounded-full px-3 text-xs"
+                >
+                  {module.name}
+                </Button>
+              ))}
+            </dd>
+          </>
+        ) : null}
+      </dl>
+
+      <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+        <span>
+          Logged {ask.logged}
+          {ask.fixed ? ` · fixed ${ask.fixed}` : null}
+        </span>
+        {ask.otherApps.length ? (
+          <span>
+            Also affects {ask.otherApps.map((id) => APP_NAMES[id]).join(', ')}
+          </span>
+        ) : null}
+      </footer>
+    </article>
+  );
+}
+
+export { IntegrationStatusAskCard };

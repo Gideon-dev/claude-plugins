@@ -1,0 +1,5 @@
+{
+  "extends": "__TSCONFIG__",
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

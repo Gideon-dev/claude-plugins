@@ -1,0 +1,17 @@
+{
+  "name": "dev-plugins",
+  "owner": {
+    "name": "Akinloluwa Gideon Adeniran"
+  },
+  "metadata": {
+    "description": "Personal Claude Code plugins for monorepo frontend work."
+  },
+  "plugins": [
+    {
+      "name": "integration-status",
+      "source": "./plugins/integration-status",
+      "description": "Track every app module and every backend ask in a typed package, render a doc and a flag-gated page from it, and block Claude from finishing when API wiring was committed without a docs(integration-status) log commit.",
+      "version": "1.0.0"
+    }
+  ]
+}

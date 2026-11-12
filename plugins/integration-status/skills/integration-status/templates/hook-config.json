@@ -1,0 +1,11 @@
+{
+  "dataDir": "packages/integration-status/src/data",
+  "logCommit": "^docs\\(integration-status\\)",
+  "wiringPaths": [
+    "^apps/[^/]+/src/hooks/use-[^/]+\\.tsx?$",
+    "^apps/[^/]+/src/app/api/"
+  ],
+  "apiClientImport": "__SCOPE__/api-client",
+  "appsDir": "apps/",
+  "ignorePaths": ["/generated/", "\\.test\\.tsx?$", "\\.spec\\.tsx?$"]
+}

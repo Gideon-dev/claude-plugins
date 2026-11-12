@@ -1,0 +1,23 @@
+import type { AppStatus } from '../types';
+
+/*
+ * Copy to src/data/<app-id>.ts for each app, then delete this template.
+ * List every screen of the app as a module, with an honest status.
+ */
+export const __APP_CONST__: AppStatus = {
+  id: '__APP_ID__',
+  name: '__APP_NAME__',
+  port: __APP_PORT__,
+  summary: '__ONE_OR_TWO_SENTENCES_ON_WHERE_THE_APP_STANDS__',
+  modules: [
+    {
+      id: 'auth',
+      area: 'Sign-in',
+      name: 'Sign up, sign in, password reset',
+      status: 'ready',
+      routes: ['/sign-in', '/sign-up', '/forgot-password'],
+      endpoints: ['login', 'register', 'forgotPassword'],
+      note: 'The SDK has the endpoints; the forms are not wired yet.',
+    },
+  ],
+};
