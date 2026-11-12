@@ -1,6 +1,28 @@
 # dev-plugins
 
-A local Claude Code plugin marketplace.
+A Claude Code plugin marketplace.
+
+## Install
+
+**From a terminal** (works everywhere, including when the VS Code chat says `/plugin isn't available in this environment`):
+
+```
+claude plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
+claude plugin install integration-status@dev-plugins
+```
+
+**Or inside a Claude Code session** that supports the plugin menu (terminal `claude`, desktop app):
+
+```
+/plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
+/plugin install integration-status@dev-plugins
+```
+
+Then start a new session (in VS Code: Ctrl+Shift+P → "Developer: Reload Window"). Plugins install into `~/.claude`, so the plugin works in VS Code, the desktop app and the terminal alike.
+
+- Private repo: you need collaborator access, and git must reach GitHub with your SSH key. Over HTTPS, use `https://github.com/Gideon-dev/claude-plugins.git` instead.
+- Hooks need Node on your PATH.
+- Get updates: `claude plugin marketplace update dev-plugins` (or `/plugin marketplace update dev-plugins`).
 
 ## integration-status
 
@@ -9,20 +31,7 @@ Tracks every app module and every backend ask in a typed `@scope/integration-sta
 - `plugins/integration-status/skills/integration-status/` is the skill: `SKILL.md` (when and how to log), `references/` (scaffold steps, data model, hook config) and `templates/` (package, UI components, app route, CLAUDE.md section).
 - `plugins/integration-status/hooks/` holds the SessionStart + Stop hooks (Node, no dependencies).
 
-### Install
-
-In any Claude Code session (VS Code chat, desktop app or terminal):
-
-```
-/plugin marketplace add <path-or-git-url-of-this-folder>
-/plugin install integration-status@dev-plugins
-```
-
-For example `/plugin marketplace add ~/Dev/claude-plugins` for a local clone, or `/plugin marketplace add <owner>/<repo>` for a GitHub repo.
-
-Then restart the session. To pick up later edits: `/plugin marketplace update dev-plugins`.
-
-To use it from Claude Code on the web or share it with a team, push this folder to a git repo and add the marketplace by its URL instead.
+For local development on the plugin itself, add the marketplace from your clone instead: `claude plugin marketplace add ~/Dev/claude-plugins`.
 
 ### Hook defaults: check your repo layout
 
