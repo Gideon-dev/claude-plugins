@@ -3,9 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "integrationStatus": {
+    "schema": 2,
+    "layers": ["core", "page"]
+  },
   "exports": {
     "./report": "./src/report.ts",
     "./labels": "./src/labels.ts",
+    "./evidence": "./src/evidence.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

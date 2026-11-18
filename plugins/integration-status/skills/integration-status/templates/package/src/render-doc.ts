@@ -1,22 +1,39 @@
 import { ASKS } from './data/asks';
-import { APPS, UPDATED, appsOf, countStatuses, validate } from './report';
+import { EVIDENCE } from './data/evidence';
+import { checkId, isActionable } from './evidence';
 import {
+  APPS,
+  UPDATED,
+  allChecks,
+  appsOf,
+  countStatuses,
+  validate,
+  waitingOnAsk,
+  waitingOnModule,
+} from './report';
+import {
+  ASK_STATUS_INFO,
+  KEY_GROUPS,
   KIND_LABELS,
   PRIORITY_LABELS,
-  STATUS_DESCRIPTIONS,
   STATUS_LABELS,
+  VERDICT_INFO,
+  WAITING_LABELS,
 } from './labels';
 import {
   APP_IDS,
   ASK_PRIORITIES,
+  type AppId,
   type Ask,
+  type CheckReport,
   MODULE_STATUSES,
   type Module,
 } from './types';
 
 /*
  * Renders docs/api-integration-status.md from the data. Prettier formats the
- * result (tables aligned) before it is written or compared.
+ * result (tables aligned) before it is written or compared. Only committed
+ * data goes in, so the same data always gives the same doc.
  */
 
 function cell(text: string): string {
@@ -32,12 +49,52 @@ function askLink(id: string): string {
   return ask ? `[${ask.title}](#ask-${id})` : id;
 }
 
-function moduleRow(module: Module): string {
-  return `| ${cell(module.name)} | ${STATUS_LABELS[module.status]} | ${cell(code(module.routes))} | ${cell(module.note)} | ${cell((module.asks ?? []).map(askLink).join(', ') || '—')} |`;
+function verified(check: CheckReport | undefined): string {
+  if (!check) return 'Unverified';
+  if (check.verdict && isActionable(check.verdict)) {
+    return `${VERDICT_INFO[check.verdict].label} (${check.date})`;
+  }
+  return check.date;
 }
 
-function renderApps(): string[] {
+function renderApps(checks: ReadonlyMap<string, CheckReport>): string[] {
+  const smoke = EVIDENCE.length > 0;
   const lines: string[] = [];
+
+  function moduleRow(appId: AppId, module: Module): string {
+    const wired = module.status === 'connected' || module.status === 'partial';
+    const check = checks.get(
+      checkId({ kind: 'module', app: appId, module: module.id }),
+    );
+    const note = [
+      module.note,
+      ...(module.pending ?? []).map(
+        (item) => `Pending (${WAITING_LABELS[item.owner]}): ${item.what}`,
+      ),
+    ].join(' ');
+    const cells = [
+      cell(module.name),
+      STATUS_LABELS[module.status],
+      waitingOnModule(module)
+        .map((who) => WAITING_LABELS[who])
+        .join(', ') || '—',
+      ...(smoke ? [wired ? verified(check) : '—'] : []),
+      cell(code(module.routes)),
+      cell(note),
+      cell((module.asks ?? []).map(askLink).join(', ') || '—'),
+    ];
+    return `| ${cells.join(' | ')} |`;
+  }
+
+  const head = [
+    'Module',
+    'Status',
+    'Waiting on',
+    ...(smoke ? ['Verified'] : []),
+    'Routes',
+    'Note',
+    'Asks',
+  ];
   for (const id of APP_IDS) {
     const app = APPS[id];
     lines.push(
@@ -51,9 +108,11 @@ function renderApps(): string[] {
       lines.push(
         `### ${area}`,
         '',
-        '| Module | Status | Routes | Note | Asks |',
-        '| --- | --- | --- | --- | --- |',
-        ...app.modules.filter((module) => module.area === area).map(moduleRow),
+        `| ${head.join(' | ')} |`,
+        `| ${head.map(() => '---').join(' | ')} |`,
+        ...app.modules
+          .filter((module) => module.area === area)
+          .map((module) => moduleRow(id, module)),
         '',
       );
     }
@@ -71,12 +130,22 @@ function blocks(ask: Ask): string {
   return parts.join('; ');
 }
 
-function renderAsk(ask: Ask): string[] {
+function renderAsk(
+  ask: Ask,
+  checks: ReadonlyMap<string, CheckReport>,
+): string[] {
   const apps = appsOf(ask).map((id) => APPS[id].name);
+  const check = checks.get(checkId({ kind: 'ask', ask: ask.id }));
   const meta = [
     KIND_LABELS[ask.kind],
     `logged ${ask.logged}`,
+    ...(ask.status === 'claimed'
+      ? [`**${ASK_STATUS_INFO.claimed.label.toLowerCase()}** ${ask.claimed ?? ''}`.trim()]
+      : []),
     ...(apps.length ? [`affects ${apps.join(', ')}`] : []),
+    `waiting on ${waitingOnAsk(ask)
+      .map((who) => WAITING_LABELS[who])
+      .join(', ')}`,
   ].join(' · ');
   const blocked = blocks(ask);
   return [
@@ -89,35 +158,96 @@ function renderAsk(ask: Ask): string[] {
     `- **Why:** ${ask.why}`,
     ...(ask.details ?? []).map((detail) => `  - ${detail}`),
     ...(blocked ? [`- **Blocks:** ${blocked}`] : []),
+    ...(check
+      ? [
+          `- **Check:** ${check.intent} Last run ${check.date}: ${check.outcome}${check.verdict ? ` (${VERDICT_INFO[check.verdict].label.toLowerCase()})` : ''}.`,
+        ]
+      : EVIDENCE.length > 0 && ask.audience === 'backend'
+        ? ['- **Check:** none yet.']
+        : []),
     '',
   ];
 }
 
-function renderAsks(audience: Ask['audience']): string[] {
-  const open = ASKS.filter(
-    (ask) => ask.status === 'open' && ask.audience === audience,
+function renderAsks(
+  audience: Ask['audience'],
+  checks: ReadonlyMap<string, CheckReport>,
+): string[] {
+  const unfixed = ASKS.filter(
+    (ask) => ask.status !== 'fixed' && ask.audience === audience,
   );
-  if (open.length === 0) return ['None open.', ''];
+  if (unfixed.length === 0) return ['None open.', ''];
   const lines: string[] = [];
   for (const priority of ASK_PRIORITIES) {
-    const group = open.filter((ask) => ask.priority === priority);
+    const group = unfixed.filter((ask) => ask.priority === priority);
     if (group.length) {
       lines.push(
         `**${PRIORITY_LABELS[priority]}**`,
         '',
-        ...group.flatMap(renderAsk),
+        ...group.flatMap((ask) => renderAsk(ask, checks)),
       );
     }
   }
   return lines;
 }
 
+function renderKey(): string[] {
+  const smoke = EVIDENCE.length > 0;
+  const lines = [
+    '## Key',
+    '',
+    'What each label means, who acts on it and what they do next.',
+    '',
+  ];
+  for (const group of KEY_GROUPS) {
+    if (group.smoke && !smoke) continue;
+    lines.push(
+      `**${group.title}**`,
+      '',
+      '| Label | Meaning | Who acts | Next step |',
+      '| --- | --- | --- | --- |',
+      ...group.entries.map(
+        (entry) =>
+          `| ${entry.label} | ${cell(entry.meaning)} | ${cell(entry.owner)} | ${cell(entry.next)} |`,
+      ),
+      '',
+    );
+  }
+  return lines;
+}
+
+function renderDisagreements(checks: ReadonlyArray<CheckReport>): string[] {
+  const actionable = checks.filter((check) => isActionable(check.verdict));
+  if (EVIDENCE.length === 0) return [];
+  return [
+    '## Checks that call for a change',
+    '',
+    ...(actionable.length
+      ? actionable.map((check) => {
+          const info = check.verdict ? VERDICT_INFO[check.verdict] : null;
+          return `- **${info?.label ?? 'Check'}**: ${check.title} (${check.date}). ${info ? `${info.next}.` : ''}`;
+        })
+      : ['None. Every recorded check agrees with its status.']),
+    '',
+  ];
+}
+
 export function renderDoc(): string {
   validate();
-  const legend = MODULE_STATUSES.map(
-    (status) => `**${STATUS_LABELS[status]}**: ${STATUS_DESCRIPTIONS[status]}.`,
-  ).join(' ');
+  const checkList = allChecks();
+  const checks = new Map(checkList.map((check) => [check.id, check]));
+  const smoke = EVIDENCE.length > 0;
   const fixed = ASKS.filter((ask) => ask.status === 'fixed');
+
+  function verifiedCount(id: AppId): string {
+    const wired = APPS[id].modules.filter(
+      (module) => module.status === 'connected' || module.status === 'partial',
+    );
+    const done = wired.filter((module) =>
+      checks.has(checkId({ kind: 'module', app: id, module: module.id })),
+    );
+    return `${done.length} of ${wired.length}`;
+  }
 
   return [
     '# API integration status',
@@ -126,31 +256,32 @@ export function renderDoc(): string {
     '',
     `What each app gets from the test backend, and every ask with where, what and why. Updated ${UPDATED}. The same data is the \`/integration-status\` page in each app (set \`INTEGRATION_STATUS_PAGE=on\`).`,
     '',
-    legend,
-    '',
     '## Summary',
     '',
-    `| App | ${MODULE_STATUSES.map((status) => STATUS_LABELS[status]).join(' | ')} |`,
-    `| --- | ${MODULE_STATUSES.map(() => '---').join(' | ')} |`,
+    `| App | ${MODULE_STATUSES.map((status) => STATUS_LABELS[status]).join(' | ')} |${smoke ? ' Wired modules verified |' : ''}`,
+    `| --- | ${MODULE_STATUSES.map(() => '---').join(' | ')} |${smoke ? ' --- |' : ''}`,
     ...APP_IDS.map((id) => {
       const counts = countStatuses(APPS[id]);
-      return `| [${APPS[id].name}](#${APPS[id].name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}) | ${MODULE_STATUSES.map((status) => counts[status]).join(' | ')} |`;
+      return `| [${APPS[id].name}](#${APPS[id].name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}) | ${MODULE_STATUSES.map((status) => counts[status]).join(' | ')} |${smoke ? ` ${verifiedCount(id)} |` : ''}`;
     }),
     '',
-    ...renderApps(),
+    ...renderDisagreements(checkList),
+    ...renderApps(checks),
     '## Backend asks',
     '',
-    ...renderAsks('backend'),
+    ...renderAsks('backend', checks),
     '## Product questions',
     '',
-    ...renderAsks('product'),
+    ...renderAsks('product', checks),
     '## Fixed',
     '',
     ...(fixed.length
       ? fixed.map(
-          (ask) => `- **${ask.title}** (fixed ${ask.fixed ?? '?'}): ${ask.why}`,
+          (ask) =>
+            `- **${ask.title}** (fixed ${ask.fixed ?? '?'}): ${ask.answer ?? ask.why}`,
         )
       : ['Nothing fixed yet.']),
     '',
+    ...renderKey(),
   ].join('\n');
 }

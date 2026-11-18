@@ -30,6 +30,18 @@ export const DEFAULT_CONFIG = {
   appsDir: 'apps/',
   /** Changed paths (regex) never counted as wiring (generated SDK, tests). */
   ignorePaths: ['/generated/', '\\.test\\.tsx?$', '\\.spec\\.tsx?$'],
+  /**
+   * The smoke layer's folder (v2, optional). Derived from `dataDir` when not
+   * set; the smoke features are on only when this folder exists.
+   */
+  smokeDir: null,
+  /**
+   * Opt-in, per developer: when the last smoke run is older than this many
+   * hours, SessionStart asks Claude to run the suite in the background. Set
+   * it in `.claude/integration-status.local.json` (gitignored), not in the
+   * shared file. Null: never ask.
+   */
+  staleAfterHours: null,
 };
 
 export async function readStdin() {
@@ -70,12 +82,65 @@ export function head(root) {
  */
 export function loadConfig(root) {
   const file = join(root, '.claude', 'integration-status.json');
+  // One developer's own settings (gitignored); they never switch the hook on.
+  let local = {};
+  try {
+    local = JSON.parse(
+      readFileSync(join(root, '.claude', 'integration-status.local.json'), 'utf8'),
+    );
+  } catch {
+    // No local file.
+  }
   if (existsSync(file)) {
     const own = JSON.parse(readFileSync(file, 'utf8'));
     if (own.enabled === false) return null;
-    return { ...DEFAULT_CONFIG, ...own };
+    return { ...DEFAULT_CONFIG, ...own, ...local };
   }
-  return existsSync(join(root, DEFAULT_CONFIG.dataDir)) ? DEFAULT_CONFIG : null;
+  return existsSync(join(root, DEFAULT_CONFIG.dataDir))
+    ? { ...DEFAULT_CONFIG, ...local }
+    : null;
+}
+
+/** The package folder: `dataDir` is `<package>/src/data`. */
+function packageDir(cfg) {
+  return cfg.dataDir.replace(/\/?src\/data\/?$/, '');
+}
+
+/** The smoke layer's folder (repo-relative), or null when it is not installed. */
+export function smokeDir(root, cfg) {
+  const dir = cfg.smokeDir ?? `${packageDir(cfg)}/smoke`;
+  return existsSync(join(root, dir, 'helpers.ts')) ? dir : null;
+}
+
+/**
+ * What the checks found that the data does not show yet, one line each
+ * (asked of the repo's own doc script, so the rules live in one place).
+ * Empty on any failure: old Node, no script, a data problem.
+ */
+export function smokeNotices(root, cfg) {
+  try {
+    const script = join(root, packageDir(cfg), 'scripts', 'write-doc.mjs');
+    if (!existsSync(script)) return [];
+    return execFileSync(
+      process.execPath,
+      ['--disable-warning=ExperimentalWarning', script, '--notices'],
+      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 },
+    )
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** When the smoke suite last ran here (ms since epoch), or null if never. */
+export function lastRunAt(root, dir) {
+  try {
+    return statSync(join(root, dir, '.last-run.json')).mtimeMs;
+  } catch {
+    return null;
+  }
 }
 
 const STATE_DIR = join(tmpdir(), 'claude-integration-status');

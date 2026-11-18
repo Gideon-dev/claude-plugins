@@ -10,19 +10,37 @@ export const APP_IDS = ['__APP_ID__'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /**
- * - `connected`: wired and exercised against the test backend.
+ * - `connected`: wired, and it works against the test backend.
+ * - `partial`: wired, but part of it is held back (see `pending` and `asks`).
  * - `ready`: the endpoints exist; the screen is not wired yet.
- * - `blocked`: the endpoints exist, but an open ask stops the work.
+ * - `blocked`: the endpoints exist, but an ask stops the work.
  * - `no-backend`: no endpoint yet.
  */
 export const MODULE_STATUSES = [
   'connected',
+  'partial',
   'ready',
   'blocked',
   'no-backend',
 ] as const;
 
 export type ModuleStatus = (typeof MODULE_STATUSES)[number];
+
+/** Who has the next move on a module or an ask. */
+export const WAITING_ON = ['frontend', 'backend', 'product', 'check'] as const;
+
+export type WaitingOn = (typeof WAITING_ON)[number];
+
+/** One thing that holds a wired module back, other than an ask. */
+export interface PendingItem {
+  /** What is left, in one sentence. */
+  what: string;
+  /**
+   * - `frontend`: code still to write (mock data to replace, a field to wire).
+   * - `check`: works as far as anyone knows; needs a browser or staging check.
+   */
+  owner: 'frontend' | 'check';
+}
 
 /** One screen or feature of an app, as the people in a demo see it. */
 export interface Module {
@@ -39,6 +57,8 @@ export interface Module {
   note: string;
   /** Ids of the asks that stop or limit this module. */
   asks?: ReadonlyArray<string>;
+  /** Why a `partial` module is not `connected` yet, beyond its asks. */
+  pending?: ReadonlyArray<PendingItem>;
 }
 
 export const ASK_KINDS = [
@@ -56,6 +76,16 @@ export const ASK_PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 
 export type AskPriority = (typeof ASK_PRIORITIES)[number];
 
+/**
+ * - `open`: logged, not answered.
+ * - `claimed`: said to be fixed, not yet checked on the test backend. It
+ *   still holds its modules up.
+ * - `fixed`: checked. Kept, never deleted.
+ */
+export const ASK_STATUSES = ['open', 'claimed', 'fixed'] as const;
+
+export type AskStatus = (typeof ASK_STATUSES)[number];
+
 export interface Ask {
   /** Unique; the page's `#ask-<id>` anchor and the doc's heading anchor. */
   id: string;
@@ -64,9 +94,11 @@ export interface Ask {
   priority: AskPriority;
   /** Who answers it. Product questions have no endpoint to fix. */
   audience: 'backend' | 'product';
-  status: 'open' | 'fixed';
+  status: AskStatus;
   /** YYYY-MM-DD, when it was found (or last re-checked). */
   logged: string;
+  /** YYYY-MM-DD, set with `status: 'claimed'` (and kept once fixed). */
+  claimed?: string;
   /** YYYY-MM-DD, set with `status: 'fixed'`. */
   fixed?: string;
   /** Endpoints and screens involved. */
@@ -77,6 +109,8 @@ export interface Ask {
   why: string;
   /** Sub-points too long for `what`. */
   details?: ReadonlyArray<string>;
+  /** How it was answered or fixed, once it was. */
+  answer?: string;
   /** Apps it affects that no module lists (derived from modules otherwise). */
   apps?: ReadonlyArray<AppId>;
 }
@@ -91,16 +125,114 @@ export interface AppStatus {
   modules: ReadonlyArray<Module>;
 }
 
-/** One app's slice, ready for its page: modules plus the asks they touch. */
-export interface AppReport {
-  app: AppStatus;
-  /** When the data was last updated (YYYY-MM-DD). */
-  updated: string;
-  counts: Record<ModuleStatus, number>;
-  /** Open asks touching this app, most urgent first. */
-  asks: ReadonlyArray<ReportAsk>;
-  /** Asks fixed since they were logged, newest first. */
-  fixed: ReadonlyArray<ReportAsk>;
+/* ------------------------------------------------------------------ */
+/* Evidence: what a check did and what came back (the smoke layer).   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How much a passing check proves.
+ * - `reachable`: it responds.
+ * - `data`: real data from the backend is asserted.
+ * - `behaviour`: the action is done and its result confirmed.
+ */
+export const STRENGTHS = ['reachable', 'data', 'behaviour'] as const;
+
+export type Strength = (typeof STRENGTHS)[number];
+
+export type CheckTarget =
+  | { kind: 'ask'; ask: string }
+  | { kind: 'module'; app: AppId; module: string };
+
+export interface CheckStep {
+  title: string;
+  outcome: 'passed' | 'failed';
+}
+
+/** Method, path and status only: never headers, tokens or bodies. */
+export interface CheckRequest {
+  method: string;
+  path: string;
+  status: number;
+}
+
+/** One check's last result, as the reporter wrote it. */
+export interface CheckEvidence {
+  /** `ask-<askId>` or `module-<appId>-<moduleId>`; the `#check-<id>` anchor. */
+  id: string;
+  target: CheckTarget;
+  /** The check's file, relative to the package. */
+  file: string;
+  /** What a pass proves, in one sentence. */
+  intent: string;
+  /** What a pass does not prove. */
+  gaps: ReadonlyArray<string>;
+  strength: Strength;
+  steps: ReadonlyArray<CheckStep>;
+  requests: ReadonlyArray<CheckRequest>;
+  /** The ask's or module's status when the check ran. */
+  statusAtRun: string;
+  outcome: 'passed' | 'failed';
+  /** The assertion message, trimmed. */
+  failure?: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  commit?: string;
+  /** Retries it needed before this outcome. */
+  retries: number;
+  /** The check's code, shown on the page. */
+  source: string;
+}
+
+/**
+ * What a result means against the status in the data today.
+ * - `agrees`: the result is what the status predicts.
+ * - `regression`: a connected module or a fixed ask now fails.
+ * - `silent-fix`: an open ask's probe now passes.
+ * - `claim-confirmed`: a claimed ask's probe passes; mark it fixed.
+ * - `claim-not-met`: a claimed ask's probe still fails.
+ * - `promote`: a partly connected module's smoke passes.
+ */
+export const VERDICTS = [
+  'agrees',
+  'regression',
+  'silent-fix',
+  'claim-confirmed',
+  'claim-not-met',
+  'promote',
+] as const;
+
+export type Verdict = (typeof VERDICTS)[number];
+
+/** A check joined with today's data: its verdict and the derived critique. */
+export interface CheckReport extends CheckEvidence {
+  /** The ask's title or the module's name. */
+  title: string;
+  /** Null when the target's status has no expectation (ready, blocked…). */
+  verdict: Verdict | null;
+  /** Derived critique, recomputed on every render. */
+  warnings: ReadonlyArray<string>;
+}
+
+/** A difference between the last (unrecorded) run and the recorded evidence. */
+export interface RunChange {
+  id: string;
+  /** The page anchor of the ask or module it is about. */
+  anchor: string;
+  title: string;
+  verdict: Verdict | null;
+  outcome: 'passed' | 'failed';
+  date: string;
+  /** What changed, in a sentence. */
+  summary: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* The report: one app's slice, ready for its page.                   */
+/* ------------------------------------------------------------------ */
+
+export interface ReportModule extends Module {
+  waitingOn: ReadonlyArray<WaitingOn>;
+  check?: CheckReport;
 }
 
 export interface ReportAsk extends Ask {
@@ -108,4 +240,34 @@ export interface ReportAsk extends Ask {
   modules: ReadonlyArray<Pick<Module, 'id' | 'name' | 'status'>>;
   /** Other apps it also affects. */
   otherApps: ReadonlyArray<AppId>;
+  waitingOn: ReadonlyArray<WaitingOn>;
+  check?: CheckReport;
+}
+
+export interface AppReport {
+  app: AppStatus;
+  /** When the data was last updated (YYYY-MM-DD). */
+  updated: string;
+  counts: Record<ModuleStatus, number>;
+  /** The app's modules with who they wait on and their check. */
+  modules: ReadonlyArray<ReportModule>;
+  /** Open and claimed asks touching this app, most urgent first. */
+  asks: ReadonlyArray<ReportAsk>;
+  /** Asks fixed since they were logged, newest first. */
+  fixed: ReadonlyArray<ReportAsk>;
+  /** What is wrong with the data (see `problems()`); lint fails on these. */
+  problems: ReadonlyArray<string>;
+  /** True once any evidence is recorded: the page shows the smoke layer. */
+  smoke: boolean;
+  /** Every recorded check touching this app. */
+  checks: ReadonlyArray<CheckReport>;
+  /** Wired modules and backend asks with a check, against all of them. */
+  verified: { done: number; total: number };
+  /** Wired modules and unfixed backend asks no check covers. */
+  unchecked: {
+    modules: ReadonlyArray<Pick<Module, 'id' | 'name'>>;
+    asks: ReadonlyArray<Pick<Ask, 'id' | 'title'>>;
+  };
+  /** What the last unrecorded run found that the record does not show. */
+  sinceRecord: ReadonlyArray<RunChange>;
 }

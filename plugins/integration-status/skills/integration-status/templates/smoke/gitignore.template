@@ -1,0 +1,6 @@
+# Copy to smoke/.gitignore. Run output and secrets; none of it is committed.
+.last-run.json
+.last-run.log
+.results/
+.auth/
+.env

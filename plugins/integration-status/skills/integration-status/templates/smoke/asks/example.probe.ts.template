@@ -1,0 +1,49 @@
+import { expect, probeAsk } from '../helpers';
+
+/*
+ * Copy to smoke/asks/<ask-id>.probe.ts, one file per ask, then delete this
+ * template. Assert what the ask ASKS FOR, not what happens today: while the
+ * ask is open the probe is expected to fail, and the day it passes you are
+ * told the backend fixed it.
+ *
+ * Assert on status codes and on the presence or type of fields. Do not
+ * print response bodies in messages: failures are shown on a page with no
+ * sign-in.
+ */
+probeAsk(
+  'profile-update-500',
+  {
+    intent: '`PATCH /api/users/me` accepts a body without `phone`.',
+    gaps: [
+      'Only `firstName` is tried.',
+      'Does not check other optional fields.',
+    ],
+    strength: 'behaviour',
+  },
+  async ({ request, step }) => {
+    const before = await step('Read the profile', async () => {
+      const response = await request.get('/api/users/me');
+      expect(response.status(), 'GET /api/users/me').toBe(200);
+      return (await response.json()) as { firstName: string };
+    });
+
+    await step('Update the first name only', async () => {
+      const response = await request.patch('/api/users/me', {
+        data: { firstName: 'Ada' },
+      });
+      expect(response.status(), 'PATCH without phone').toBe(200);
+    });
+
+    await step('Confirm it was saved', async () => {
+      const response = await request.get('/api/users/me');
+      const body = (await response.json()) as { firstName: string };
+      expect(body.firstName, 'firstName after the update').toBe('Ada');
+    });
+
+    await step('Clean up: restore the first name', async () => {
+      await request.patch('/api/users/me', {
+        data: { firstName: before.firstName },
+      });
+    });
+  },
+);

@@ -14,6 +14,7 @@ Templates are in `../templates/` (relative to this file). Copy them, fill the pl
 | `__APP_NAME__` | `Learner app` | data file, `labels.ts` |
 | `__APP_PORT__` | `3002` | data file |
 | `__TODAY__` | `YYYY-MM-DD` | `report.ts` |
+| `__APP_ENV__` | `LEARNER` (the app id in capitals, `-` as `_`) | `smoke/env.example` (smoke layer only) |
 
 After filling, search the new files for `__` to make sure none is left.
 
@@ -35,10 +36,11 @@ Copy `templates/package/` there. Then:
 - `src/labels.ts`: `APP_NAMES` has every app.
 - `src/data/<app-id>.ts`: one per app from `src/data/app.ts.template` (then delete the template). Constant name in SCREAMING_SNAKE (`LEARNER`, `SUPER_ADMIN`).
 - `src/report.ts`: import every app constant and list it in `APPS`; set `UPDATED` to today.
-- `src/data/asks.ts`: starts empty (`[]`).
+- `src/data/asks.ts` and `src/data/evidence.ts`: start empty (`[]`).
+- `package.json`: the `integrationStatus` field marks the repo as schema 2; `layers` lists what is installed (`core`, `page`, and `smoke` after step 6). Remove `page` if step 3 is skipped.
 - Add `typescript` to devDependencies at the version the other packages use.
 
-**Fill the modules now.** Walk each app's routes (`src/app/**/page.tsx`) and features, and list every screen as a module with an honest status: `connected` only if it calls the backend today, `ready` if the SDK has its endpoints, `no-backend` otherwise. A status page that starts empty is never filled.
+**Fill the modules now.** Walk each app's routes (`src/app/**/page.tsx`) and features, and list every screen as a module with an honest status: `connected` only if it calls the backend today and all of it works, `partial` if it is wired with something held back (say what, in `asks` or `pending`), `ready` if the SDK has its endpoints, `no-backend` otherwise. A status page that starts empty is never filled.
 
 ## 2. Repo wiring
 
@@ -50,10 +52,11 @@ Copy `templates/package/` there. Then:
 
 ## 3. The page (when there is a UI package)
 
-- Copy `templates/ui/*.tsx` into `packages/ui/src/components/`, replacing `__SCOPE__`. Make sure the UI package's `package.json` exports resolve `@scope/ui/components/<name>`, and add `"__SCOPE__/integration-status": "workspace:*"` to its dependencies.
+- Copy `templates/ui/*.tsx` into `packages/ui/src/components/`, replacing `__SCOPE__`. The page needs `lucide-react` in the UI package. Make sure the UI package's `package.json` exports resolve `@scope/ui/components/<name>`, and add `"__SCOPE__/integration-status": "workspace:*"` to its dependencies.
 - The components use the tokens `success`, `warning`, `primary`, `destructive`, `muted`. If the theme has no `--success`/`--warning` (shadcn default does not), add them to the shared theme with values each app can override; never hard-code colours.
 - For each app: copy `templates/app-route/page.tsx` to `apps/<app>/src/app/integration-status/page.tsx` (adjust if the app's routes live elsewhere), set the app id, add `__SCOPE__/integration-status` to the app's dependencies and to `transpilePackages` in `next.config`, and add `INTEGRATION_STATUS_PAGE=` to the app's `.env.example` with a comment ("on" shows /integration-status).
 - If the Next.js version has no `connection()` in `next/server`, use `export const dynamic = 'force-dynamic'` instead.
+- The route reads `smoke/.last-run.json` from `../../packages/integration-status` relative to the app; adjust the path if the package lives elsewhere. It is harmless without the smoke layer.
 - If the app has auth middleware/proxy, make sure `/integration-status` is reachable when the flag is on (decide with the user whether it should require sign-in).
 
 ## 4. Rules in the repo
@@ -61,8 +64,27 @@ Copy `templates/package/` there. Then:
 - Add `templates/claude-md-section.md` to the repo's `CLAUDE.md` (create a short one if missing), filling the placeholders. This keeps the logging rule in the repo for sessions without this skill.
 - If the hook defaults do not match the repo (different SDK package name, hooks folder, data folder), write `.claude/integration-status.json` from `templates/hook-config.json`. See `hook-config.md`.
 
-## 5. Verify
+## 5. Verify the core and the page
 
 - `pnpm status:doc` then `pnpm status:doc --check` (exit 0), `pnpm lint`, `pnpm check-types` (or the repo's equivalents).
-- Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404.
+- Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404. Try the list and the grid, a status tab, the "waiting on" filter and the "How to read this page" panel.
 - Commit as the repo's rules say (for example `feat(integration-status): add the integration status package and page`), asking first if required.
+
+## 6. The smoke layer (optional: ask first)
+
+Ask once: "Add the smoke layer (Playwright checks that test what the data claims)?" If no, stop here; it can be added later with this step.
+
+- Copy `templates/smoke/` to `packages/integration-status/smoke/`. Rename `gitignore.template` to `.gitignore`. Fill `__APP_ENV__` in `env.example` (one block per app). Leave the two `*.template` examples until the first real checks exist, then delete them.
+- `packages/integration-status/package.json`: add `@playwright/test` and `@types/node` to devDependencies (the versions the repo already uses, if any), and `"smoke"` to `integrationStatus.layers`. `tsconfig.json`: `"include": ["src", "smoke"]`, and make sure Node types are available to it.
+- Root `package.json` scripts:
+  - `"status:smoke": "node --disable-warning=ExperimentalWarning packages/integration-status/smoke/run.mjs"`
+  - `"status:schedule": "node packages/integration-status/smoke/schedule.mjs"`
+- If the repo's lint or format step covers the package, exclude `smoke/.results` and `smoke/.auth`.
+- `pnpm install`. For module smokes, also `pnpm --filter <scope>/integration-status exec playwright install chromium` (probes need no browser).
+- With the user: copy `smoke/env.example` to `smoke/.env` and fill in the test backend URL and a **dedicated test account**. Never commit it. If screens are behind sign-in, fill `signIn` in `smoke/auth.setup.ts` for those apps.
+- Write the first two checks together (see `smoke.md`): a probe for one open ask, a smoke for one connected module.
+- Do **not** run `pnpm status:schedule`. It is each developer's own choice; mention that it exists.
+
+Verify: `pnpm status:smoke` runs and writes `smoke/.last-run.json`; `git status` shows nothing from it. `pnpm status:smoke --record` writes `src/data/evidence.ts`; `pnpm status:doc` then `--check` exits 0 (or names a status to change: change it). The page shows the Checks tab and a badge on the checked module and ask. Search `evidence.ts` for the token and for any response field: neither may be there.
+
+Commit: `feat(integration-status): add the smoke layer`.

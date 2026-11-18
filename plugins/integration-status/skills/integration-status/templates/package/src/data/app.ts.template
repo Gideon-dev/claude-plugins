@@ -2,7 +2,10 @@ import type { AppStatus } from '../types';
 
 /*
  * Copy to src/data/<app-id>.ts for each app, then delete this template.
- * List every screen of the app as a module, with an honest status.
+ * List every screen of the app as a module, with an honest status. A
+ * `partial` module must say what holds it back: `asks`, or `pending` items
+ * (`owner: 'frontend'` for code still to write, `owner: 'check'` for
+ * something that should work and nobody has confirmed).
  */
 export const __APP_CONST__: AppStatus = {
   id: '__APP_ID__',

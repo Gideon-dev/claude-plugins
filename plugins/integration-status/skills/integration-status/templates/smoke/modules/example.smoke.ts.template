@@ -1,0 +1,32 @@
+import { expect, smokeModule } from '../../helpers';
+
+/*
+ * Copy to smoke/modules/<app-id>/<module-id>.smoke.ts, one file per module,
+ * then delete this template. Open the screen as a person would and assert
+ * that REAL data from the backend is on it: a page that merely loads proves
+ * little (strength `reachable`). Keep it read-only where you can.
+ *
+ * The browser only sees calls the page makes itself. Calls made on the
+ * server (BFF routes, server components) are invisible here, so assert what
+ * is rendered, not which endpoints were hit.
+ */
+smokeModule(
+  '__APP_ID__',
+  'profile',
+  {
+    intent: 'The profile form shows the signed-in person’s name and email from the backend.',
+    gaps: ['Does not submit the form.', 'Does not check the photo upload.'],
+    strength: 'data',
+  },
+  async ({ page, step }) => {
+    await step('Open the profile settings', async () => {
+      await page.goto('/settings/profile');
+      await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible();
+    });
+
+    await step('The form holds real data, not a placeholder', async () => {
+      await expect(page.getByLabel('Email')).toHaveValue(/@/);
+      await expect(page.getByText('Not available')).toHaveCount(0);
+    });
+  },
+);
