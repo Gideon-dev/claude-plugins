@@ -223,6 +223,8 @@ export interface RunChange {
   verdict: Verdict | null;
   outcome: 'passed' | 'failed';
   date: string;
+  /** What the record said before this run; absent when it was never recorded. */
+  recorded?: { outcome: 'passed' | 'failed'; date: string };
   /** What changed, in a sentence. */
   summary: string;
 }
@@ -245,6 +247,23 @@ export interface ReportAsk extends Ask {
   check?: CheckReport;
 }
 
+export interface Coverage {
+  /** Wired modules plus backend asks a probe could cover. */
+  total: number;
+  /** Those with a recorded test. */
+  tested: number;
+  /** The result calls for a fix or a status change. */
+  needsAction: number;
+  /** Passes, as the status says. */
+  passing: number;
+  /** Fails, as the status says: still broken or still held back. */
+  failing: number;
+  /** A claimed fix that is not on the test backend yet. */
+  waiting: number;
+  /** No test yet. */
+  untested: number;
+}
+
 export interface AppReport {
   app: AppStatus;
   /** When the data was last updated (YYYY-MM-DD). */
@@ -262,8 +281,12 @@ export interface AppReport {
   smoke: boolean;
   /** Every recorded check touching this app. */
   checks: ReadonlyArray<CheckReport>;
-  /** Wired modules and backend asks with a check, against all of them. */
-  verified: { done: number; total: number };
+  /**
+   * What an automated test could cover (wired modules and backend asks),
+   * split by where each stands. The five groups add up to `total`; `tested`
+   * is everything but `untested`.
+   */
+  coverage: Coverage;
   /** Wired modules and unfixed backend asks no check covers. */
   unchecked: {
     modules: ReadonlyArray<Pick<Module, 'id' | 'name'>>;

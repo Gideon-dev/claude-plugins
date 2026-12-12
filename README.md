@@ -147,7 +147,7 @@ The smoke layer is opt-in. A repo is v2 whenever `packages/integration-status/pa
 | | Core + page (`layers: ["core", "page"]`) | With the smoke layer (`+ "smoke"`) |
 |---|---|---|
 | Statuses | All v2 statuses: partly connected, `pending`, claimed, waiting on | Same |
-| Doc and lint | Generated doc; lint fails when stale | Same, plus a **warning** (never a failure) when checks call for a change |
+| Doc and lint | Generated doc; lint fails when stale | Same, plus a **warning** (never a failure) when results need action |
 | Lag rules | The data-only rules | All rules, including the two that read recorded results |
 | Page | List and grid, status tabs, waiting-on filter, key panel, Copy ask | Same, plus a **Checks** tab, a verification badge on every module and ask, and two coverage tiles |
 | Claude writes | Data only | Data, plus a **probe** for each new ask and a **smoke** for each wired screen |
@@ -155,7 +155,7 @@ The smoke layer is opt-in. A repo is v2 whenever `packages/integration-status/pa
 | Dependencies | None beyond TypeScript | `@playwright/test`, and Chromium for module smokes |
 | Evidence | `src/data/evidence.ts` exists but stays empty | Written by `pnpm status:smoke --record` |
 
-**Without the smoke layer**, every status is someone's word, kept honest by the lag rules and the logging habit. **With it**, the statuses that have a check are backed by a recorded result. The ones without a check are still someone's word, and the page says so ("Unverified").
+**Without the smoke layer**, every status is someone's word, kept honest by the lag rules and the logging habit. **With it**, the statuses that have a check are backed by a recorded result. The ones without a check are still someone's word, and the page says so ("Not tested").
 
 The smoke layer can be added at any time without redoing anything: ask Claude to "add the smoke layer".
 
@@ -217,7 +217,7 @@ A red run means **a check contradicts the data** (a regression, or an open ask t
 | `pnpm status:schedule --status` | Says whether it is registered |
 | `pnpm status:schedule --remove` | Deletes it |
 
-The nightly run writes only gitignored files (`.last-run.json`, `.last-run.log`). It **never records, commits or pushes**. You see what it found on the local page ("Since the last record"), in `pnpm status:doc`, as a lint warning, and at the start of your next Claude session. For it to find anything, the apps it smokes must be reachable at that hour: point `INTEGRATION_STATUS_APP_URL_<APP>` at a deployed test app.
+The nightly run writes only gitignored files (`.last-run.json`, `.last-run.log`). It **never records, commits or pushes**. You see what it found on the local page (the logs icon), in `pnpm status:doc`, as a lint warning, and at the start of your next Claude session. For it to find anything, the apps it smokes must be reachable at that hour: point `INTEGRATION_STATUS_APP_URL_<APP>` at a deployed test app.
 
 ---
 
@@ -247,7 +247,7 @@ A product decision blocking a screen is an ask too, with `audience: 'product'` a
 
 1. Mark the ask **claimed**, with `claimed` = today. It still holds its modules up.
 2. Check it:
-   - *With the smoke layer:* `pnpm status:smoke asks/<ask-id>.probe.ts`. **Claim confirmed** → go on. **Claim not met** → leave it claimed and put what happened in `details`.
+   - *With the smoke layer:* `pnpm status:smoke asks/<ask-id>.probe.ts`. **Fix confirmed** → go on. **Fix not on test yet** → leave it claimed and put what happened in `details`.
    - *Without:* check it on the test backend by hand, then tell Claude what you saw.
 3. If it holds: mark it **fixed** with `fixed` = today and an `answer`, and promote the modules it unblocked.
 4. `pnpm status:doc`, then the log commit.
@@ -264,11 +264,11 @@ No commit triggers this, so say it: "I checked X on staging and it works." Claud
 4. `pnpm status:smoke --record`, then `pnpm status:doc`.
 5. Commit the checks, `src/data/evidence.ts`, the data and the doc together in the log commit.
 
-When a session starts and the hook reports that checks call for a change, Claude tells you what it found and **offers** to update the statuses. It does not change them silently.
+When a session starts and the hook reports results that need action, Claude tells you what it found and **offers** to update the statuses. It does not change them silently.
 
 ### Asking "what's the status?"
 
-Claude reads the data files (not the doc) and answers per app: counts by status, open and claimed asks by priority with where/what/why, what each blocks and who it waits on. With the smoke layer, also what is verified and when, what is unverified, and which checks call for a change.
+Claude reads the data files (not the doc) and answers per app: counts by status, open and claimed asks by priority with where/what/why, what each blocks and who it waits on. With the smoke layer, also what is tested and when, what is not tested, and which results need action.
 
 ---
 
@@ -298,13 +298,15 @@ The entry's status sets what is expected. Checks contain no "expect failure" log
 
 | Status | Expected | Pass | Fail |
 |---|---|---|---|
-| Ask open | Probe fails | **Fixed without notice**: mark it fixed, unblock its modules | Agrees |
-| Ask claimed | Run to find out | **Claim confirmed**: mark it fixed | **Claim not met**: the fix hasn't reached the test backend |
-| Ask fixed | Probe passes | Agrees | **Regression**: find which side broke; fix it or reopen the ask |
-| Module connected | Smoke passes | Agrees | **Regression** |
-| Module partly connected | Run to find out | **Ready to promote** when only `check` items hold it: clear them, mark it connected. Agrees while an open or claimed ask or other pending work still holds it | Agrees |
+| Ask open | Probe fails | **Fixed, not yet marked**: mark it fixed, unblock its modules | As expected |
+| Ask claimed | Run to find out | **Fix confirmed**: mark it fixed | **Fix not on test yet**: the fix hasn't reached the test backend |
+| Ask fixed | Probe passes | As expected | **Broke again**: find which side broke; fix it or reopen the ask |
+| Module connected | Smoke passes | As expected | **Broke again** |
+| Module partly connected | Run to find out | **Ready to mark connected** when only `check` items hold it: clear them, mark it connected. As expected while an open or claimed ask or other pending work still holds it | As expected |
 
-*Regression*, *Fixed without notice* and *Claim not met* are **disagreements**: the data is wrong or something broke. *Claim confirmed* and *Ready to promote* are good news that still needs a status change. All five "call for a change".
+*Broke again* and *Fixed, not yet marked* mean the data is wrong or something broke: the page shows them in red as **Broke or changed**. *Fix confirmed* and *Ready to mark connected* are good news that still needs a status change. Those four are **Needs action now**. *Fix not on test yet* is waiting on whoever deploys the fix: amber, not an alarm.
+
+On the page, each tested entry also gets a **test badge** from its last result: **Passing**, **Still failing** (failed, as its status says it should: an open ask, or a screen still held back), one of the verdicts above, or **Not tested**.
 
 ### Who writes the checks
 
@@ -326,9 +328,9 @@ Every check declares:
 
 | Strength | A pass proves |
 |---|---|
-| Reachable | It responds, nothing more. Flagged as weak |
-| Data | Real data came back from the backend |
-| Behaviour | The action was done and its result confirmed |
+| Responds only (`reachable`) | It responds, nothing more. Flagged as weak |
+| Returns real data (`data`) | Real data came back from the backend |
+| Does the job (`behaviour`) | The action was done and its result confirmed |
 
 On top of the declared gaps, the page derives a **critique** from each record and shows it under "What a pass does not prove":
 
@@ -372,16 +374,18 @@ Never edit `evidence.ts` by hand.
 
 - **A status bar and one tile per module status**, as `count / total` with a one-line meaning. Clicking a tile filters the modules to that status.
 - **"The data has N problems"**: a banner listing data problems, instead of the page failing to render. Lint fails on the same problems.
-- **"Since the last record"** *(smoke layer, local only)*: what the last unrecorded run on this machine found that the committed evidence does not show yet.
+- **Two icons in the header**, each opening a side panel on demand:
+  - **Logs** *(smoke layer, local only)*: what the last unrecorded run on this machine found that the committed evidence does not show yet, grouped as *Broke or changed*, *Ready for a status change* and *As expected*. The icon shows how many, in red when something broke. Click an entry to jump to it.
+  - **How to read this page** (notes icon): every label drawn as the badge you see on the page, with what it means, who acts and what they do next.
 
-With the smoke layer, two more tiles, meant to be read together:
+With the smoke layer, two more tiles:
 
 | Tile | Shows | Read it as |
 |---|---|---|
-| **Verified by a check** | `done / total`: of the app's wired modules (connected, partly connected) and backend asks, how many have a recorded check | **Coverage, not health.** A failed smoke, or an open ask's probe failing as expected, still counts as covered. Product asks are left out; a fixed ask counts only if it has a check |
-| **Call for a change** | How many checks' results no longer match their status. Red when any is a disagreement (regression, fixed without notice, claim not met) | **Health.** Zero means every covered status agrees with its check |
+| **Automated tests** | "`tested` of `total` have a test", where `total` is the app's wired screens (connected, partly connected) and its backend asks. Below, a bar and legend split all `total` by what the last test found: *Needs action*, *Passing*, *Still failing, as expected*, *Fix not on test yet*, *No test yet* | **Coverage and health in one.** The groups always add up to `total`. *Still failing, as expected* is fine: an open ask's probe should fail until the fix lands. Product asks are left out; a fixed ask counts only if it has a test |
+| **Needs action now** | How many recorded results call for a status change or show a break. Red when something broke. Notes any changes the last local run found that are not recorded yet | **Zero** means nothing has broken and every status is up to date |
 
-Clicking either tile opens the Checks tab. The gap between them is the useful number: *Verified* says how much stands on evidence, *Call for a change* says how much of that evidence contradicts the data.
+Clicking either tile opens the Checks tab.
 
 ### Tabs
 
@@ -390,19 +394,20 @@ Clicking either tile opens the Checks tab. The gap between them is the useful nu
 | **Modules** | As a **list** or a **grid**, with a tab per status and a **waiting on** filter (what is mine?) |
 | **Open asks** | Open and claimed asks by priority, with where/what/why, the modules each blocks, and a **Copy ask** button that copies a ticket (with the smoke layer it includes the probe's requests and results, so the ticket arrives with a repro) |
 | **Fixed** | Fixed asks, newest first, with their answers. History is never deleted |
-| **Checks** *(smoke layer)* | Every check, those that call for a change first: intent, steps, requests (method, path, status), result, verdict, declared gaps and the critique |
+| **Checks** *(smoke layer)* | Every check, those that need action first: intent, steps, requests (method, path, status), result, verdict, declared gaps and the critique |
 
 ### Badges and the key
 
-Every module and ask carries its status badge. With the smoke layer, it also carries a verification badge:
+Every module and ask carries its status badge. With the smoke layer, it also carries a test badge:
 
 | Badge | Means | Next |
 |---|---|---|
-| Verified | A check ran on the date shown and agrees with the status | Run it again when it ages |
-| Unverified | No check covers it: the status is someone's word | Write the check |
-| Disagrees | The last check contradicts the status | Fix it, or change the status |
+| Passing · date | A test ran on the date shown and passed, as the status says | Run it again when it ages |
+| Still failing · date | A test ran and failed, as the status says: the ask is not fixed yet, or the screen is still held back. Expected, not an alarm | Nothing; the test says when it starts to pass |
+| A verdict (red, green or amber) | The last test calls for a change: see the table above | Act on the verdict |
+| Not tested | No test covers it: the status is someone's word | Write the test |
 
-**How to read this page** opens a key panel: every label with what it means, who acts and what they do next. The same text is each badge's tooltip and the Key section of the markdown doc.
+**How to read this page** (the notes icon in the header) opens the key: every label drawn in its own colour, with what it means, who acts and what they do next. The same text is each badge's tooltip and the Key section of the markdown doc.
 
 ### Links
 
@@ -500,9 +505,9 @@ Node is older than 22.18. Upgrade Node, or run the script with `tsx`.
 
 `INTEGRATION_STATUS_PAGE` isn't `on` in that app's env. Restart the app after setting it. If the app has auth middleware, make sure `/integration-status` is allowed through.
 
-### "Verified by a check" is high but things are broken
+### "Automated tests" is high but things are broken
 
-That tile counts checks recorded, not checks passed. Look at **Call for a change** and the Checks tab.
+The headline counts entries that have a test, not tests that pass. Read the bar under it, then **Needs action now** and the Checks tab. A local run that is not recorded yet shows only behind the logs icon.
 
 ### Why can't `pnpm status:smoke --record` just update the statuses?
 

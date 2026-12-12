@@ -120,7 +120,7 @@ If a warning is right, fix the check. If it is wrong for this case, say why in `
 
 | File | Tracked | Written by | Read by |
 |---|---|---|---|
-| `smoke/.last-run.json` | No | every run | the local page ("Since the last record"), `pnpm status:doc` and lint (warning), the SessionStart hook |
+| `smoke/.last-run.json` | No | every run | the local page (the logs icon), `pnpm status:doc` and lint (warning), the SessionStart hook |
 | `src/data/evidence.ts` | Yes | `--record` only | the doc, the page, the lag rules |
 
 Never edit `evidence.ts` by hand. An unattended run (scheduled, or in the background) never records, commits or pushes.

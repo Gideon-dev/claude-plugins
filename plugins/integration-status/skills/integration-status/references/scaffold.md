@@ -22,7 +22,7 @@ After filling, search the new files for `__` to make sure none is left.
 
 - **Scope**: the workspace package prefix (`@repo`, `@acme`). Placeholder `__SCOPE__`.
 - **Apps**: each folder under `apps/` with its `package.json` name and dev port (from its `dev` script, `-p`/`--port`). For each: id (folder name, kebab-case), display name (ask the user if unclear), port.
-- **UI package**: does `packages/ui` exist with shadcn `button`, `tabs`, `accordion`, `input` and `lib/utils` (`cn`)? If one is missing, add it with the shadcn CLI for that package. If there is no shared UI package at all, ask whether to skip the page (doc only) or put the components in each app.
+- **UI package**: does `packages/ui` exist with shadcn `button`, `tabs`, `accordion`, `input`, `sheet` and `lib/utils` (`cn`)? If one is missing, add it with the shadcn CLI for that package. If there is no shared UI package at all, ask whether to skip the page (doc only) or put the components in each app.
 - **TypeScript config package**: the shared tsconfig to extend (`__SCOPE__/typescript-config/…`). Placeholder `__TSCONFIG__`.
 - **Node**: `scripts/write-doc.mjs` runs `.ts` directly; it needs Node 22.18+ (or 23.6+). If older, run it with `tsx` instead and say so.
 - **API client**: the SDK package the apps import (for the hook config).
@@ -67,7 +67,7 @@ Copy `templates/package/` there. Then:
 ## 5. Verify the core and the page
 
 - `pnpm status:doc` then `pnpm status:doc --check` (exit 0), `pnpm lint`, `pnpm check-types` (or the repo's equivalents).
-- Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404. Try the list and the grid, a status tab, the "waiting on" filter and the "How to read this page" panel.
+- Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404. Try the list and the grid, a status tab, the "waiting on" filter, and the two header icons: the logs panel (smoke layer) and the "How to read this page" panel.
 - Commit as the repo's rules say (for example `feat(integration-status): add the integration status package and page`), asking first if required.
 
 ## 6. The smoke layer (optional: ask first)

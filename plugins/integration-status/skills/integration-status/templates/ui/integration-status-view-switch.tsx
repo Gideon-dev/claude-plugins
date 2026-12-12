@@ -93,7 +93,7 @@ function IntegrationStatusViewSwitch({
               }
               className={CHIP}
             >
-              Disagrees ({disagrees})
+              Broke or changed ({disagrees})
             </button>
           ) : null}
         </div>

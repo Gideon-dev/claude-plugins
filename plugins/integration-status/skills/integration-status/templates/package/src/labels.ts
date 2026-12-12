@@ -178,24 +178,33 @@ export const PRIORITY_INFO: Record<AskPriority, LabelInfo> = {
   },
 };
 
-export type Verification = 'verified' | 'unverified' | 'disagrees';
+export type Verification = 'verified' | 'failing' | 'unverified' | 'disagrees';
 
 export const VERIFICATION_INFO: Record<Verification, LabelInfo> = {
   verified: {
-    label: 'Verified',
-    meaning: 'a check ran on the date shown and agrees with the status',
+    label: 'Passing',
+    meaning:
+      'an automated test ran on the date shown and passed, as the status says',
     owner: 'Nobody',
     next: 'Run it again when it ages',
   },
+  failing: {
+    label: 'Still failing',
+    meaning:
+      'an automated test ran on the date shown and failed, as the status says: the ask is not fixed yet, or the screen is still held back. Expected, not an alarm',
+    owner: 'Whoever it is waiting on',
+    next: 'Nothing here; the test says when it starts to pass',
+  },
   unverified: {
-    label: 'Unverified',
-    meaning: 'no check covers it; the status is someone’s word',
+    label: 'Not tested',
+    meaning: 'no automated test covers it yet; the status is someone’s word',
     owner: 'Whoever wired it or logged it',
     next: 'Write the check',
   },
   disagrees: {
-    label: 'Disagrees',
-    meaning: 'the last check contradicts the status',
+    label: 'Broke or changed',
+    meaning:
+      'the last test contradicts the status: something broke, or was fixed without notice',
     owner: 'Frontend triages',
     next: 'Fix it, or change the status',
   },
@@ -203,38 +212,43 @@ export const VERIFICATION_INFO: Record<Verification, LabelInfo> = {
 
 export const VERDICT_INFO: Record<Verdict, LabelInfo> = {
   agrees: {
-    label: 'Agrees',
-    meaning: 'the result is what the status predicts',
+    label: 'As expected',
+    meaning: 'the test found what the status says',
     owner: 'Nobody',
     next: 'Nothing',
   },
   regression: {
-    label: 'Regression',
-    meaning: 'a connected module or a fixed ask now fails',
+    label: 'Broke again',
+    meaning:
+      'something that worked (a connected screen or a fixed ask) now fails',
     owner: 'Frontend triages, then Frontend or Backend',
     next: 'Find which side broke; fix it or reopen the ask',
   },
   'silent-fix': {
-    label: 'Fixed without notice',
-    meaning: 'an open ask’s probe now passes',
+    label: 'Fixed, not yet marked',
+    meaning:
+      'an open ask’s test now passes: the backend fixed it without saying',
     owner: 'Frontend',
     next: 'Mark the ask fixed and unblock its modules',
   },
   'claim-confirmed': {
-    label: 'Claim confirmed',
-    meaning: 'a claimed ask’s probe passes',
+    label: 'Fix confirmed',
+    meaning:
+      'the backend said it fixed this, and the test on the test backend now passes',
     owner: 'Frontend',
     next: 'Mark the ask fixed',
   },
   'claim-not-met': {
-    label: 'Claim not met',
-    meaning: 'a claimed ask’s probe still fails',
+    label: 'Fix not on test yet',
+    meaning:
+      'the backend says it is fixed, but the test still fails on the test backend',
     owner: 'Backend',
-    next: 'Look again; the fix has not reached the test backend',
+    next: 'Deploy the fix to the test backend; nothing to do here until then',
   },
   promote: {
-    label: 'Ready to promote',
-    meaning: 'a partly connected module’s check passes',
+    label: 'Ready to mark connected',
+    meaning:
+      'a partly connected screen’s test passes and only checks held it back',
     owner: 'Frontend',
     next: 'Clear its check items and mark it connected',
   },
@@ -242,20 +256,21 @@ export const VERDICT_INFO: Record<Verdict, LabelInfo> = {
 
 export const STRENGTH_INFO: Record<Strength, LabelInfo> = {
   reachable: {
-    label: 'Reachable',
-    meaning: 'a pass proves it responds, nothing more',
+    label: 'Responds only',
+    meaning:
+      'a pass shows the endpoint answers (its status code); nothing in the answer is checked',
     owner: 'Whoever wrote the check',
-    next: 'Assert real data',
+    next: 'Check a field or value the screen needs',
   },
   data: {
-    label: 'Data',
-    meaning: 'a pass proves real data came back from the backend',
+    label: 'Returns real data',
+    meaning: 'a pass shows the answer holds the data the screen needs',
     owner: 'Whoever wrote the check',
     next: 'Do the action and confirm its result',
   },
   behaviour: {
-    label: 'Behaviour',
-    meaning: 'a pass proves the action works and its result is confirmed',
+    label: 'Does the job',
+    meaning: 'a pass shows the action works and its result was confirmed',
     owner: 'Nobody',
     next: 'Nothing',
   },
@@ -305,13 +320,17 @@ export const KEY_GROUPS: ReadonlyArray<{
   { title: 'Ask kind', entries: Object.values(KIND_INFO) },
   { title: 'Priority', entries: Object.values(PRIORITY_INFO) },
   {
-    title: 'Verification',
+    title: 'Automated test',
     smoke: true,
     entries: Object.values(VERIFICATION_INFO),
   },
-  { title: 'Check result', smoke: true, entries: Object.values(VERDICT_INFO) },
   {
-    title: 'Check strength',
+    title: 'What the last test found',
+    smoke: true,
+    entries: Object.values(VERDICT_INFO),
+  },
+  {
+    title: 'What a pass proves',
     smoke: true,
     entries: Object.values(STRENGTH_INFO),
   },

@@ -84,7 +84,7 @@ Then:
 
 Never put a token, password or response body in a check, an assertion message or the data: the evidence is committed and the page has no sign-in. Credentials live in `smoke/.env` (gitignored).
 
-When a session starts with a note that checks call for a change, tell the user what was found and offer to update the statuses. Do not change them silently.
+When a session starts with a note that results need action, tell the user what was found and offer to update the statuses. Do not change them silently.
 
 ## Maintain: how to commit
 
@@ -104,4 +104,4 @@ Repo-specific paths go in `.claude/integration-status.json`; see [references/hoo
 
 ## Answering "what's the status?"
 
-Read the data files, not the doc. Answer per app: counts by status, the open and claimed asks by priority with where/what/why, what each blocks, and who each is waiting on. With the smoke layer, also say what is verified (and when), what is unverified, and which checks call for a change. Point to `/integration-status#ask-<id>`, `#module-<id>` or `#check-<id>` links when the page is on.
+Read the data files, not the doc. Answer per app: counts by status, the open and claimed asks by priority with where/what/why, what each blocks, and who each is waiting on. With the smoke layer, also say what is tested (and when), what is not tested, and which results need action. Point to `/integration-status#ask-<id>`, `#module-<id>` or `#check-<id>` links when the page is on.

@@ -8,6 +8,8 @@ import {
   isActionable,
   moduleVerdict,
   onlyChecksHold,
+  type TestState,
+  testState,
   warningsOf,
 } from './evidence';
 import { VERDICT_INFO } from './labels';
@@ -280,22 +282,22 @@ export function changesSince(
     const meaning = now.verdict
       ? ` ${VERDICT_INFO[now.verdict].label}: ${VERDICT_INFO[now.verdict].next}.`
       : '';
-    return [
-      {
-        id: now.id,
-        anchor:
-          now.target.kind === 'ask'
-            ? `ask-${now.target.ask}`
-            : `module-${now.target.module}`,
-        title: now.title,
-        verdict: now.verdict,
-        outcome: now.outcome,
-        date: now.date,
-        summary: flipped
-          ? `Now ${result} (recorded as ${before.outcome} on ${before.date}).${meaning}`
-          : `Not recorded yet; the last run ${result}.${meaning}`,
-      },
-    ];
+    const change: RunChange = {
+      id: now.id,
+      anchor:
+        now.target.kind === 'ask'
+          ? `ask-${now.target.ask}`
+          : `module-${now.target.module}`,
+      title: now.title,
+      verdict: now.verdict,
+      outcome: now.outcome,
+      date: now.date,
+      summary: flipped
+        ? `Now ${result} (recorded as ${before.outcome} on ${before.date}).${meaning}`
+        : `Not recorded yet; the last run ${result}.${meaning}`,
+    };
+    if (before) change.recorded = { outcome: before.outcome, date: before.date };
+    return [change];
   });
 }
 
@@ -353,6 +355,11 @@ export function getAppReport(
       ask.audience === 'backend' && (ask.status !== 'fixed' || ask.check),
   );
   const coverable = [...wired, ...probeable];
+  const states = coverable.flatMap((entry) =>
+    entry.check ? [testState(entry.check)] : [],
+  );
+  const count = (state: TestState): number =>
+    states.filter((candidate) => candidate === state).length;
 
   return {
     app,
@@ -368,9 +375,14 @@ export function getAppReport(
     problems: problems(),
     smoke: EVIDENCE.length > 0,
     checks,
-    verified: {
-      done: coverable.filter((entry) => entry.check).length,
+    coverage: {
       total: coverable.length,
+      tested: states.length,
+      needsAction: count('needs-action'),
+      passing: count('passing'),
+      failing: count('failing'),
+      waiting: count('waiting'),
+      untested: coverable.length - states.length,
     },
     unchecked: {
       modules: wired

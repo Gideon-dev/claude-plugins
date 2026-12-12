@@ -1,6 +1,11 @@
 import { ASKS } from './data/asks';
 import { EVIDENCE } from './data/evidence';
-import { checkId, isActionable } from './evidence';
+import {
+  checkId,
+  isActionable,
+  isWaitingForFix,
+  testState,
+} from './evidence';
 import {
   APPS,
   UPDATED,
@@ -18,6 +23,7 @@ import {
   PRIORITY_LABELS,
   STATUS_LABELS,
   VERDICT_INFO,
+  VERIFICATION_INFO,
   WAITING_LABELS,
 } from './labels';
 import {
@@ -50,11 +56,15 @@ function askLink(id: string): string {
 }
 
 function verified(check: CheckReport | undefined): string {
-  if (!check) return 'Unverified';
-  if (check.verdict && isActionable(check.verdict)) {
+  if (!check) return VERIFICATION_INFO.unverified.label;
+  const state = testState(check);
+  if (state === 'failing') {
+    return `${VERIFICATION_INFO.failing.label} (${check.date})`;
+  }
+  if (state !== 'passing' && check.verdict) {
     return `${VERDICT_INFO[check.verdict].label} (${check.date})`;
   }
-  return check.date;
+  return `${VERIFICATION_INFO.verified.label} (${check.date})`;
 }
 
 function renderApps(checks: ReadonlyMap<string, CheckReport>): string[] {
@@ -90,7 +100,7 @@ function renderApps(checks: ReadonlyMap<string, CheckReport>): string[] {
     'Module',
     'Status',
     'Waiting on',
-    ...(smoke ? ['Verified'] : []),
+    ...(smoke ? ['Test'] : []),
     'Routes',
     'Note',
     'Asks',
@@ -218,16 +228,23 @@ function renderKey(): string[] {
 
 function renderDisagreements(checks: ReadonlyArray<CheckReport>): string[] {
   const actionable = checks.filter((check) => isActionable(check.verdict));
+  const waiting = checks.filter((check) => isWaitingForFix(check.verdict));
   if (EVIDENCE.length === 0) return [];
   return [
-    '## Checks that call for a change',
+    '## Needs action now',
     '',
     ...(actionable.length
       ? actionable.map((check) => {
           const info = check.verdict ? VERDICT_INFO[check.verdict] : null;
           return `- **${info?.label ?? 'Check'}**: ${check.title} (${check.date}). ${info ? `${info.next}.` : ''}`;
         })
-      : ['None. Every recorded check agrees with its status.']),
+      : ['Nothing. No test shows a break or a status to update.']),
+    ...(waiting.length
+      ? [
+          '',
+          `${waiting.length} ${waiting.length === 1 ? 'fix the backend has made is' : 'fixes the backend has made are'} not on the test backend yet; each is marked **${VERDICT_INFO['claim-not-met'].label}** on its ask. Nothing to do here until they are deployed.`,
+        ]
+      : []),
     '',
   ];
 }
@@ -258,7 +275,7 @@ export function renderDoc(): string {
     '',
     '## Summary',
     '',
-    `| App | ${MODULE_STATUSES.map((status) => STATUS_LABELS[status]).join(' | ')} |${smoke ? ' Wired modules verified |' : ''}`,
+    `| App | ${MODULE_STATUSES.map((status) => STATUS_LABELS[status]).join(' | ')} |${smoke ? ' Wired modules tested |' : ''}`,
     `| --- | ${MODULE_STATUSES.map(() => '---').join(' | ')} |${smoke ? ' --- |' : ''}`,
     ...APP_IDS.map((id) => {
       const counts = countStatuses(APPS[id]);

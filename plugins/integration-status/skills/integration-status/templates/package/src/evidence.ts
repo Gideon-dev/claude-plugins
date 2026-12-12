@@ -68,22 +68,47 @@ export function moduleVerdict(
   return null;
 }
 
-/** The result contradicts the status: someone has to look. */
+/** The result contradicts the status: something broke or changed unannounced. */
 export function isDisagreement(verdict: Verdict | null): boolean {
-  return (
-    verdict === 'regression' ||
-    verdict === 'silent-fix' ||
-    verdict === 'claim-not-met'
-  );
+  return verdict === 'regression' || verdict === 'silent-fix';
 }
 
-/** The result supports a status change nobody has made yet. */
+/**
+ * The backend says it fixed this and the check still fails on test: the
+ * fix has not been deployed there. Nobody on this side can act until it is,
+ * so it is shown as waiting, not as an alarm.
+ */
+export function isWaitingForFix(verdict: Verdict | null): boolean {
+  return verdict === 'claim-not-met';
+}
+
+/** Someone should act now: fix a break, or update a status. */
 export function isActionable(verdict: Verdict | null): boolean {
   return (
     isDisagreement(verdict) ||
     verdict === 'claim-confirmed' ||
     verdict === 'promote'
   );
+}
+
+/**
+ * Where a tested item stands, in one word. Every check is exactly one of
+ * these, so counts of them add up:
+ *
+ * - `needs-action`: the result calls for a status change or a fix
+ * - `waiting`: a claimed fix is not on the test backend yet
+ * - `passing`: it passes, as the status says
+ * - `failing`: it fails, as the status says (an open ask still broken, a
+ *   partly connected screen still held back). Expected, not an alarm.
+ */
+export type TestState = 'needs-action' | 'waiting' | 'passing' | 'failing';
+
+export function testState(
+  check: Pick<CheckEvidence, 'outcome'> & { verdict: Verdict | null },
+): TestState {
+  if (isActionable(check.verdict)) return 'needs-action';
+  if (isWaitingForFix(check.verdict)) return 'waiting';
+  return check.outcome === 'passed' ? 'passing' : 'failing';
 }
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -142,7 +167,7 @@ export function warningsOf(
   }
   if (evidence.strength === 'reachable') {
     warnings.push(
-      'Proves only that it responds. Assert real data to make a pass mean more.',
+      'Only the status code is checked, not what comes back. Check a field or value the screen needs, so a pass shows the data is right.',
     );
   }
   if (evidence.retries > 0) {

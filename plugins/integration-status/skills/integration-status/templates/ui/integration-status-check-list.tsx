@@ -50,7 +50,7 @@ function targetHash(check: CheckReport): string {
 
 /**
  * Every check in one place: what each proves, what it last did and what it
- * leaves unproven, with the ones that call for a change first. Below them,
+ * leaves unproven, with the ones that need action first. Below them,
  * the wired modules and backend asks no check covers yet.
  */
 function IntegrationStatusCheckList({
@@ -98,7 +98,7 @@ function IntegrationStatusCheckList({
           onClick={() => setFilter(filter === 'look' ? 'all' : 'look')}
           className={CHIP}
         >
-          Call for a change ({look.length})
+          Needs action now ({look.length})
         </button>
         <button
           type="button"

@@ -7,7 +7,9 @@ import { cn } from '__SCOPE__/ui/lib/utils';
 import { Input } from '__SCOPE__/ui/components/input';
 import { IntegrationStatusAskCard } from '__SCOPE__/ui/components/integration-status-ask-card';
 import { IntegrationStatusCheckList } from '__SCOPE__/ui/components/integration-status-check-list';
+import { IntegrationStatusCoverage } from '__SCOPE__/ui/components/integration-status-coverage';
 import { IntegrationStatusKey } from '__SCOPE__/ui/components/integration-status-key';
+import { IntegrationStatusLogs } from '__SCOPE__/ui/components/integration-status-logs';
 import { IntegrationStatusModuleGrid } from '__SCOPE__/ui/components/integration-status-module-grid';
 import { IntegrationStatusModuleList } from '__SCOPE__/ui/components/integration-status-module-list';
 import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
@@ -248,14 +250,27 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
   const fixedAsks = fixed.filter((ask) => askMatches(ask, query));
   const total = modules.length;
   const actionable = checks.filter((check) => isActionable(check.verdict));
+  // What the last unrecorded run found that the record does not show yet.
+  const unrecorded = report.sinceRecord;
+  const unrecordedBroke = unrecorded.filter((change) =>
+    isDisagreement(change.verdict),
+  ).length;
   const filtered = status !== null || waiting !== null;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
       <header className="flex flex-col gap-3">
-        <p className="text-xs font-bold tracking-[0.12em] text-primary uppercase">
-          Integration status
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-bold tracking-[0.12em] text-primary uppercase">
+            Integration status
+          </p>
+          <div className="flex items-center gap-2">
+            {smoke ? (
+              <IntegrationStatusLogs changes={unrecorded} onOpen={go} />
+            ) : null}
+            <IntegrationStatusKey smoke={smoke} />
+          </div>
+        </div>
         <h1 className="text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
           {app.name}
         </h1>
@@ -290,38 +305,6 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
         </section>
       ) : null}
 
-      {report.sinceRecord.length ? (
-        <section
-          aria-labelledby="since-heading"
-          className="flex flex-col gap-2 rounded-xl border border-primary/40 bg-primary/5 p-4"
-        >
-          <h2 id="since-heading" className="text-sm font-bold">
-            Since the last record: {report.sinceRecord.length}{' '}
-            {report.sinceRecord.length === 1 ? 'change' : 'changes'}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Found by the last smoke run on this machine and not recorded yet.
-            Nothing in the data has changed.
-          </p>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {report.sinceRecord.map((change) => (
-              <li key={change.id} className="leading-snug">
-                <a
-                  href={`#${change.anchor}`}
-                  className="font-semibold hover:underline"
-                >
-                  {change.title}
-                </a>
-                <span className="text-muted-foreground">
-                  {' '}
-                  · {change.date} · {change.summary}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       {actionable.length ? (
         <section
           aria-labelledby="look-heading"
@@ -333,9 +316,7 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
           )}
         >
           <h2 id="look-heading" className="text-sm font-bold">
-            {actionable.length}{' '}
-            {actionable.length === 1 ? 'check calls' : 'checks call'} for a
-            change
+            Needs action now: {actionable.length}
           </h2>
           <ul className="flex flex-col gap-1.5 text-sm">
             {actionable.map((check) => {
@@ -366,8 +347,6 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
           </ul>
         </section>
       ) : null}
-
-      <IntegrationStatusKey smoke={smoke} />
 
       <section
         aria-labelledby="summary-heading"
@@ -426,33 +405,18 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
           ))}
         </div>
         {smoke ? (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <IntegrationStatusCoverage
+              coverage={report.coverage}
+              onOpen={() => setTab('checks')}
+            />
             <button
               type="button"
               onClick={() => setTab('checks')}
               className={TILE}
             >
               <span className="text-xs font-semibold text-muted-foreground">
-                Verified by a check
-              </span>
-              <span className="text-2xl font-extrabold tabular-nums">
-                {report.verified.done}
-                <span className="text-sm font-semibold text-muted-foreground">
-                  {' '}
-                  / {report.verified.total}
-                </span>
-              </span>
-              <span className="text-[11px] leading-snug text-muted-foreground">
-                wired modules and backend asks a check stands behind
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('checks')}
-              className={TILE}
-            >
-              <span className="text-xs font-semibold text-muted-foreground">
-                Call for a change
+                Needs action now
               </span>
               <span
                 className={cn(
@@ -464,8 +428,28 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
                 {actionable.length}
               </span>
               <span className="text-[11px] leading-snug text-muted-foreground">
-                checks whose result and status no longer match
+                {actionable.length
+                  ? 'In the recorded results, something broke, or a test shows a status to update.'
+                  : 'Nothing in the recorded results: nothing has broken, and every status is up to date.'}
               </span>
+              {unrecorded.length ? (
+                <span
+                  className={cn(
+                    'mt-auto rounded-lg px-2 py-1.5 text-[11px] leading-snug',
+                    unrecordedBroke
+                      ? 'bg-destructive/10 text-destructive'
+                      : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  The last run on this machine found {unrecorded.length}{' '}
+                  {unrecorded.length === 1 ? 'change' : 'changes'} not recorded
+                  yet
+                  {unrecordedBroke
+                    ? `, ${unrecordedBroke} broke or changed`
+                    : ''}
+                  . See the logs icon at the top.
+                </span>
+              ) : null}
             </button>
           </div>
         ) : null}
