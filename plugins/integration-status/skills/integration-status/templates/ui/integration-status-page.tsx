@@ -112,6 +112,8 @@ function askMatches(ask: ReportAsk, query: string): boolean {
     ask.why,
     ...ask.where,
     ...(ask.details ?? []),
+    ...(ask.accept ?? []),
+    ...(ask.history ?? []).map((event) => event.text),
   ]);
 }
 

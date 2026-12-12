@@ -1,41 +1,55 @@
-import { Check, X } from 'lucide-react';
 import { cn } from '__SCOPE__/ui/lib/utils';
+import { Check, Minus, X } from 'lucide-react';
+import { VERDICT_INFO } from '__SCOPE__/integration-status/labels';
+import type { CheckReport, CheckStep } from '__SCOPE__/integration-status/types';
+import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
+import { IntegrationStrengthBadge } from '__SCOPE__/ui/components/integration-status-badges';
 import {
   STALE_AFTER_DAYS,
   daysBetween,
   isDisagreement,
 } from '__SCOPE__/integration-status/evidence';
-import { VERDICT_INFO } from '__SCOPE__/integration-status/labels';
-import type { CheckReport } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
-import { IntegrationStrengthBadge } from '__SCOPE__/ui/components/integration-status-badges';
 
 const LABEL =
   'text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase';
 
-/** What the status at the time of the run led the check to expect. */
+/** What the status at the time of the run led the test to expect. */
 function expectation(check: CheckReport): string {
-  const result = check.outcome === 'passed' ? 'it passed' : 'it failed';
+  const result = check.outcome === 'passed' ? 'It passed.' : 'It failed.';
   if (check.target.kind === 'ask') {
     if (check.statusAtRun === 'open') {
-      return `The ask was open, so the probe was expected to fail; ${result}.`;
+      return `The ask is open, so this test is expected to fail until the backend fixes it. ${result}`;
     }
     if (check.statusAtRun === 'claimed') {
-      return `The ask was claimed fixed, so the probe was run to find out; ${result}.`;
+      return `The backend says this is fixed, so the test ran to confirm it on the test backend. ${result}`;
     }
-    return `The ask was fixed, so the probe had to pass; ${result}.`;
+    return `The ask is fixed, so this test must keep passing. ${result}`;
   }
   if (check.statusAtRun === 'connected') {
-    return `The module was connected, so the smoke had to pass; ${result}.`;
+    return `The screen is connected, so this test must keep passing. ${result}`;
   }
-  return `The module was partly connected, so the smoke was run to find out; ${result}.`;
+  return `The screen is partly connected, so the test ran to see whether more of it works now. ${result}`;
 }
 
-function Mark({ passed }: { passed: boolean }) {
-  return passed ? (
-    <Check aria-label="Passed" className="mt-0.5 size-3.5 shrink-0 text-success" />
+function Mark({ outcome }: { outcome: CheckStep['outcome'] }) {
+  if (outcome === 'skipped') {
+    return (
+      <Minus
+        aria-label="Not tried"
+        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+      />
+    );
+  }
+  return outcome === 'passed' ? (
+    <Check
+      aria-label="Passed"
+      className="mt-0.5 size-3.5 shrink-0 text-success"
+    />
   ) : (
-    <X aria-label="Failed" className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+    <X
+      aria-label="Failed"
+      className="mt-0.5 size-3.5 shrink-0 text-destructive"
+    />
   );
 }
 
@@ -82,7 +96,7 @@ function IntegrationStatusEvidence({
       </div>
 
       <p className="leading-relaxed">
-        <span className="font-semibold">A pass proves: </span>
+        <span className="font-semibold">What it checks: </span>
         <IntegrationStatusText text={check.intent} />
       </p>
 
@@ -118,8 +132,15 @@ function IntegrationStatusEvidence({
           <ol className="flex flex-col gap-1">
             {check.steps.map((step) => (
               <li key={step.title} className="flex gap-2 leading-snug">
-                <Mark passed={step.outcome === 'passed'} />
-                <span>{step.title}</span>
+                <Mark outcome={step.outcome} />
+                <span className="min-w-0">
+                  {step.title}
+                  {step.note ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {step.note}
+                    </span>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ol>
@@ -152,19 +173,25 @@ function IntegrationStatusEvidence({
         </div>
       ) : null}
 
-      {check.gaps.length || warnings.length ? (
+      {check.gaps.length ? (
         <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>What a pass does not prove</span>
+          <span className={LABEL}>Not covered by this test</span>
           <ul className="flex list-disc flex-col gap-1 pl-5 leading-snug">
             {check.gaps.map((gap) => (
               <li key={gap}>
                 <IntegrationStatusText text={gap} />
               </li>
             ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {warnings.length ? (
+        <div className="flex flex-col gap-1.5">
+          <span className={LABEL}>Worth knowing</span>
+          <ul className="flex list-disc flex-col gap-1 pl-5 leading-snug text-warning">
             {warnings.map((warning) => (
-              <li key={warning} className="text-warning">
-                {warning}
-              </li>
+              <li key={warning}>{warning}</li>
             ))}
           </ul>
         </div>

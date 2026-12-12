@@ -1,5 +1,7 @@
 # Data model and writing rules
 
+How to word all of this so both engineers and non-technical staff can act on it: [writing.md](writing.md).
+
 Types live in `src/types.ts`. Data lives in `src/data/<app>.ts` (one `AppStatus` per app) and `src/data/asks.ts` (every ask). `src/report.ts` joins them and validates (`problems()`): a duplicate id, a module pointing at an unknown ask, a malformed date, or a status that has fallen behind its own reasons fails `pnpm status:doc --check` and so `pnpm lint`. `src/data/evidence.ts` holds what the smoke layer recorded; never edit it by hand.
 
 ## Module
@@ -54,7 +56,10 @@ Shown as chips on the page and a column in the doc: `Backend` / `Product` for ea
 | `where` | Endpoints (`METHOD /path` or SDK name) and screens involved. |
 | `what` | **The exact ask**, as something the backend can do: "Return 404, not 500, when the id does not exist." Not a description of the symptom. |
 | `why` | **What it breaks for people**: "Learners see a crash page instead of 'Course not found'." Not "because the API is wrong". |
-| `details` | Sub-points too long for `what`: repro steps, payloads, the spec line that disagrees. |
+| `accept` | **Done when**: the checklist that closes the ask, 1–8 items. Each item is one result someone can observe ("A ticket comes with its `reference` and `attachments`"), not a task. The probe runs one `criterion` step per item, worded exactly the same, and the page ticks each one met, not met or not tried. A product ask's items are the decisions that would close it; no probe ticks them, so the page shows empty boxes "ticked off by hand". |
+| `dependsOn` | Ask ids this one waits on (a deploy, another fix). Rendered as links; the other ask lists this one under "Waiting on this". Say it here, not only in prose. |
+| `history` | Dated events, **newest first**: `{ date, text }`. Logged, re-checked, claimed, reopened, what a probe run showed. One or two sentences each, with numbers. Lint fails on a bad date or the wrong order. |
+| `details` | Older asks only: sub-points too long for `what`. New asks put dated facts in `history` and the closing conditions in `accept`. |
 | `answer` | Once fixed or decided: what the answer was, in a sentence. Shown in the Fixed list. |
 | `apps` | Only for apps no linked module covers; apps are otherwise derived from modules. |
 
@@ -75,14 +80,28 @@ Good:
   where: ['PATCH /api/users/me', '/settings/profile'],
   what: 'Accept a partial body on `PATCH /api/users/me`; today any request without `phone` returns 500.',
   why: 'People cannot change their name or photo without also re-entering their phone number, and the error gives them no hint.',
-  details: ['Repro: send `{ "firstName": "Ada" }` with a valid token.'],
+  accept: [
+    'Saving the profile without `phone` succeeds',
+    'The new first name reads back from the profile',
+  ],
+  history: [
+    {
+      date: '2026-01-20',
+      text: 'Re-checked on test: still 500 for any body without `phone`; a body with `phone` saves.',
+    },
+    {
+      date: '2026-01-15',
+      text: 'Found while wiring Settings › Profile: sending only `firstName` answers 500.',
+    },
+  ],
 }
 ```
 
 ## Before logging, verify
 
-- Call the endpoint (through the app's BFF, or directly against the test backend) and record what actually happens. Do not log an ask from reading the spec alone. If you could not test it, say so in `details`.
+- Call the endpoint (through the app's BFF, or directly against the test backend) and record what actually happens. Do not log an ask from reading the spec alone. If you could not test it, say so in its `history`.
 - Check whether an ask for the same fault already exists; update it instead of adding a duplicate.
+- Every re-check, claim and reopening gets a `history` event with its date and what it showed.
 - When the backend says an ask is fixed, mark it `claimed`, not `fixed`. Re-test (run its probe if it has one), then mark it `fixed` and move the modules it unblocked. A fix is not a fix until someone has checked it.
 - With the smoke layer, the call you made to verify an ask is its probe: keep it in `smoke/asks/<ask-id>.probe.ts` (see `smoke.md`).
 

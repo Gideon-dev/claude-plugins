@@ -15,6 +15,10 @@ Optional. Playwright checks in `packages/integration-status/smoke/` that test wh
 
 A red run means a check contradicts the data. It never fails lint.
 
+**Run, read, then record.** Run without `--record` first and read the result. A check that failed for the wrong reason (a sign-in that dropped, a timeout, a wrong path) says nothing about the status: fix the check or the environment, run again, and only then `--record`. Recording a wrong result puts a false "Broke again" into committed data.
+
+**An app that is not running is skipped, not failed.** Before each screen check the helper asks whether anything listens at the app's address (only a refused connection counts as down; a slow answer from a compiling dev server counts as up). If the app is down, the check is skipped with "<app> is not running at <url>; start it to run this check", nothing is recorded for it, any earlier unrecorded result for it is dropped from the last run, and the run ends by listing the apps that were down.
+
 ## Settings: `smoke/.env` (gitignored)
 
 Copy `smoke/env.example`. `INTEGRATION_STATUS_API_URL` is the test backend for probes; `INTEGRATION_STATUS_API_TOKEN` is an optional bearer token; `INTEGRATION_STATUS_APP_URL_<APP>` is where an app runs for module smokes (default `http://localhost:<dev port>`, so start the app first or point this at a deployed one). Sign-in for screens behind auth is set up in `smoke/auth.setup.ts`, with a dedicated test account.
@@ -23,36 +27,47 @@ Copy `smoke/env.example`. `INTEGRATION_STATUS_API_URL` is the test backend for p
 
 One file per ask: `smoke/asks/<ask-id>.probe.ts`. Assert **what the ask asks for**, not what happens today.
 
+When the ask has an `accept` checklist, write **one `criterion` per item**, its text word for word the same as the item (the helper refuses any other text):
+
 ```ts
-import { expect, probeAsk } from '../helpers';
+import { NotTried, expect, probeAsk } from '../helpers';
 
 probeAsk(
   'profile-update-500',
   {
-    intent: '`PATCH /api/users/me` accepts a body without `phone`.',
+    intent:
+      'Passes when a profile saves without `phone` and the new first name reads back.',
     gaps: ['Only `firstName` is tried.'],
     strength: 'behaviour',
   },
-  async ({ request, step }) => {
-    const before = await step('Read the profile', async () => {
-      const response = await request.get('/api/users/me');
-      expect(response.status(), 'GET /api/users/me').toBe(200);
-      return (await response.json()) as { firstName: string };
-    });
-    await step('Update the first name only', async () => {
-      const response = await request.patch('/api/users/me', {
-        data: { firstName: 'Ada' },
+  async ({ request, criterion }) => {
+    const before = await request.get('/api/users/me');
+    const { firstName } = (await before.json()) as { firstName: string };
+    try {
+      await criterion('Saving the profile without `phone` succeeds', async () => {
+        const response = await request.patch('/api/users/me', {
+          data: { firstName: 'Ada' },
+        });
+        expect(response.status(), 'PATCH without phone').toBe(200);
+        return 'saved without phone';
       });
-      expect(response.status(), 'PATCH without phone').toBe(200);
-    });
-    await step('Clean up: restore the first name', async () => {
-      await request.patch('/api/users/me', {
-        data: { firstName: before.firstName },
+      await criterion('The new first name reads back from the profile', async () => {
+        const response = await request.get('/api/users/me');
+        if (response.status() === 404) throw new NotTried('no profile on test');
+        const body = (await response.json()) as { firstName: string };
+        expect(body.firstName, 'firstName after saving').toBe('Ada');
+        return 'first name reads back';
       });
-    });
+    } finally {
+      await request.patch('/api/users/me', { data: { firstName } });
+    }
   },
 );
 ```
+
+Each criterion body returns a short note of what it found ("682 of 715 served"), fails (an `expect`) when the item is not met, or throws `NotTried` with the reason when there is nothing to try it on (no record of that kind on test, a write that would spend money). The probe carries on to the next item either way and fails at the end, naming the items not met. The page and the doc tick each item: met, not met, or not tried with the reason. Notes are recorded: never put a body, token or password in one.
+
+An ask with no `accept` list uses plain `step('…', …)` calls, as before.
 
 ## Writing a module smoke
 
@@ -88,10 +103,10 @@ A smoke only runs for `connected` and `partial` modules; it is skipped for the r
 
 - **`intent`**: one sentence, what a pass proves. It is read by backend engineers on the page.
 - **`gaps`**: what a pass does not prove. Every check has some. An empty list is flagged.
-- **`strength`**, the honest level:
-  - `reachable`: it responds. Flagged as weak.
-  - `data`: real data from the backend is asserted.
-  - `behaviour`: the action is done and its result confirmed.
+- **`strength`**, the honest level. The page calls them:
+  - `reachable` — **Responds only**: just the status code was checked, not what came back. Flagged as weak (amber): a pass does not show the data is right.
+  - `data` — **Returns real data**: a field or value the screen needs is asserted ("`department` reads back").
+  - `behaviour` — **Does the job**: the action is done and its result confirmed by reading it back.
 - **Steps**: wrap each stage in `step('…', …)`. The titles are the explanation people read; write them as plain sentences.
 - **Read-only where possible.** If it changes data, add a step whose title starts with "Clean up" that puts it back.
 - **Assert on status codes and on the presence or type of fields**, with a label: `expect(response.status(), 'PATCH without phone').toBe(200)`. Never assert whole bodies: the assertion message is recorded.
@@ -101,7 +116,7 @@ A smoke only runs for `connected` and `partial` modules; it is skipped for the r
 
 ## What the page derives (the critique)
 
-Shown under "What a pass does not prove", after the declared gaps, and recomputed on every render:
+The declared gaps show under "Not covered by this test". These warnings show separately under "Worth knowing", recomputed on every render:
 
 - no gaps declared
 - strength is `reachable`

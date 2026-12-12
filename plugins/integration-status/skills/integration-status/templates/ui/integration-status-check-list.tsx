@@ -3,18 +3,23 @@
 import * as React from 'react';
 
 import { Button } from '__SCOPE__/ui/components/button';
+import type { AppReport, CheckReport } from '__SCOPE__/integration-status/types';
+import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
+import { IntegrationVerificationBadge } from '__SCOPE__/ui/components/integration-status-badges';
 import {
   isActionable,
   isDisagreement,
+  isWaitingForFix,
 } from '__SCOPE__/integration-status/evidence';
-import type {
-  AppReport,
-  CheckReport,
-} from '__SCOPE__/integration-status/types';
-import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
-import { IntegrationVerificationBadge } from '__SCOPE__/ui/components/integration-status-badges';
 
-type Filter = 'all' | 'look' | 'agrees';
+type Filter = 'all' | 'look' | 'waiting' | 'agrees';
+
+/** Which filter chip a check falls under. */
+function groupOf(check: CheckReport): Exclude<Filter, 'all'> {
+  if (isActionable(check.verdict)) return 'look';
+  if (isWaitingForFix(check.verdict)) return 'waiting';
+  return 'agrees';
+}
 
 const CHIP =
   'inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-border bg-background px-3.5 text-xs leading-none font-semibold whitespace-nowrap text-muted-foreground transition-colors outline-none hover:border-ring hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground';
@@ -50,7 +55,7 @@ function targetHash(check: CheckReport): string {
 
 /**
  * Every check in one place: what each proves, what it last did and what it
- * leaves unproven, with the ones that need action first. Below them,
+ * leaves unproven, with the ones that call for a change first. Below them,
  * the wired modules and backend asks no check covers yet.
  */
 function IntegrationStatusCheckList({
@@ -61,18 +66,21 @@ function IntegrationStatusCheckList({
   onOpen,
 }: IntegrationStatusCheckListProps) {
   const [filter, setFilter] = React.useState<Filter>('all');
-  const look = checks.filter((check) => isActionable(check.verdict));
+  const count = (group: Exclude<Filter, 'all'>): number =>
+    checks.filter((check) => groupOf(check) === group).length;
   const shown = [...checks]
     .filter(
       (check) =>
         matches(check, query) &&
-        (filter === 'all' ||
-          (filter === 'look') === isActionable(check.verdict)),
+        (filter === 'all' || filter === groupOf(check)),
     )
+    // oxlint-disable-next-line unicorn/no-array-sort -- sorts the fresh array filter() returns; toSorted() needs the ES2023 lib
     .sort(
       (a, b) =>
         Number(isDisagreement(b.verdict)) - Number(isDisagreement(a.verdict)) ||
         Number(isActionable(b.verdict)) - Number(isActionable(a.verdict)) ||
+        Number(isWaitingForFix(b.verdict)) -
+          Number(isWaitingForFix(a.verdict)) ||
         a.title.localeCompare(b.title),
     );
   const missing = unchecked.modules.length + unchecked.asks.length;
@@ -98,7 +106,15 @@ function IntegrationStatusCheckList({
           onClick={() => setFilter(filter === 'look' ? 'all' : 'look')}
           className={CHIP}
         >
-          Needs action now ({look.length})
+          Needs action now ({count('look')})
+        </button>
+        <button
+          type="button"
+          aria-pressed={filter === 'waiting'}
+          onClick={() => setFilter(filter === 'waiting' ? 'all' : 'waiting')}
+          className={CHIP}
+        >
+          Fix not on test yet ({count('waiting')})
         </button>
         <button
           type="button"
@@ -106,7 +122,7 @@ function IntegrationStatusCheckList({
           onClick={() => setFilter(filter === 'agrees' ? 'all' : 'agrees')}
           className={CHIP}
         >
-          Agree ({checks.length - look.length})
+          As expected ({count('agrees')})
         </button>
       </div>
 
@@ -140,7 +156,9 @@ function IntegrationStatusCheckList({
                   size="sm"
                   onClick={() => onOpen(targetHash(check))}
                 >
-                  {check.target.kind === 'ask' ? 'Open the ask' : 'Open the module'}
+                  {check.target.kind === 'ask'
+                    ? 'Open the ask'
+                    : 'Open the module'}
                 </Button>
               </div>
             </header>

@@ -1,6 +1,6 @@
 {
   "name": "integration-status",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Frontend/backend integration tracking and smoke testing for Turborepo monorepos: a typed @scope/integration-status package (modules per app + backend asks with where/what/why), a generated markdown doc checked by lint, a flag-gated /integration-status page per app with list and grid views, lint rules that stop a status falling behind, an optional Playwright smoke layer whose evidence shows beside each status, and hooks that send Claude back when wiring is committed without a log or a check.",
   "author": {
     "name": "Akinloluwa Gideon Adeniran"

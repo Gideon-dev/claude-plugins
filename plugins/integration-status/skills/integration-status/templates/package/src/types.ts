@@ -86,6 +86,14 @@ export const ASK_STATUSES = ['open', 'claimed', 'fixed'] as const;
 
 export type AskStatus = (typeof ASK_STATUSES)[number];
 
+/** One thing that happened to an ask. */
+export interface AskEvent {
+  /** YYYY-MM-DD. */
+  date: string;
+  /** What happened and what it showed, in a sentence or two. */
+  text: string;
+}
+
 export interface Ask {
   /** Unique; the page's `#ask-<id>` anchor and the doc's heading anchor. */
   id: string;
@@ -107,7 +115,22 @@ export interface Ask {
   what: string;
   /** What it breaks or risks for the people using the apps. */
   why: string;
-  /** Sub-points too long for `what`. */
+  /**
+   * Done when every item holds: the ask's acceptance checklist. Write each
+   * item as a result someone can see ("A ticket comes with its
+   * `reference`"), not a task. The probe runs one `criterion` step per item,
+   * worded the same, so the page can mark each one met or not met.
+   */
+  accept?: ReadonlyArray<string>;
+  /**
+   * Ask ids this one waits on (a deploy, another fix). Rendered as links,
+   * and the other ask lists this one under "Waiting on this". Say it here,
+   * not in prose.
+   */
+  dependsOn?: ReadonlyArray<string>;
+  /** Dated events, newest first: found, re-checked, claimed, reopened. */
+  history?: ReadonlyArray<AskEvent>;
+  /** Sub-points too long for `what`. Older asks; new ones use `accept` and `history`. */
   details?: ReadonlyArray<string>;
   /** How it was answered or fixed, once it was. */
   answer?: string;
@@ -145,8 +168,21 @@ export type CheckTarget =
 
 export interface CheckStep {
   title: string;
-  outcome: 'passed' | 'failed';
+  /** `skipped`: a checklist item the probe could not try (say why in `note`). */
+  outcome: 'passed' | 'failed' | 'skipped';
+  /** What the step found, in a few words ("682 of 715 served"). Never a body. */
+  note?: string;
 }
+
+/** One `accept` item of an ask, marked from its probe's last run. */
+export interface Criterion {
+  text: string;
+  result: 'met' | 'not-met' | 'not-tried';
+  note?: string;
+}
+
+/** Another ask, as a link. */
+export type AskLink = Pick<Ask, 'id' | 'title' | 'status'>;
 
 /** Method, path and status only: never headers, tokens or bodies. */
 export interface CheckRequest {
@@ -245,6 +281,12 @@ export interface ReportAsk extends Ask {
   otherApps: ReadonlyArray<AppId>;
   waitingOn: ReadonlyArray<WaitingOn>;
   check?: CheckReport;
+  /** `accept`, each marked from the probe's last run. */
+  criteria: ReadonlyArray<Criterion>;
+  /** The asks in `dependsOn`. */
+  dependsOnAsks: ReadonlyArray<AskLink>;
+  /** Open or claimed asks whose `dependsOn` names this one. */
+  waitingOnThis: ReadonlyArray<AskLink>;
 }
 
 export interface Coverage {

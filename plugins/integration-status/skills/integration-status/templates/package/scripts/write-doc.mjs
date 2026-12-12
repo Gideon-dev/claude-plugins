@@ -24,10 +24,15 @@ const root = resolve(here, '../../..');
 const target = resolve(root, 'docs/api-integration-status.md');
 
 const { problems, changesSince, allChecks } = await import('../src/report.ts');
-const { parseRun, isDisagreement } = await import('../src/evidence.ts');
+const { parseRun, isActionable } = await import('../src/evidence.ts');
 const { VERDICT_INFO } = await import('../src/labels.ts');
 
-/** What the checks say that the data does not show yet, one line each. */
+/**
+ * What the checks say someone should act on now, one line each: a break, a
+ * fix that arrived unannounced, or a status to update. A result that is as
+ * expected, or a fix that is not on the test backend yet, needs nothing
+ * from anyone here and is left out.
+ */
 function notices() {
   let changes = [];
   try {
@@ -42,13 +47,14 @@ function notices() {
   const newer = new Set(changes.map((change) => change.id));
   const lines = [];
   for (const check of allChecks()) {
-    if (isDisagreement(check.verdict) && !newer.has(check.id)) {
+    if (isActionable(check.verdict) && !newer.has(check.id)) {
       lines.push(
         `recorded ${check.date}: ${check.title}. ${VERDICT_INFO[check.verdict].label}: ${VERDICT_INFO[check.verdict].next}.`,
       );
     }
   }
   for (const change of changes) {
+    if (!isActionable(change.verdict)) continue;
     lines.push(`last run ${change.date}: ${change.title}. ${change.summary}`);
   }
   return lines;

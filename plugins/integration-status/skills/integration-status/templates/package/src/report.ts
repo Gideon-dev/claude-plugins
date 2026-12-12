@@ -20,8 +20,10 @@ import {
   type AppReport,
   type AppStatus,
   type Ask,
+  type AskLink,
   type CheckEvidence,
   type CheckReport,
+  type Criterion,
   type Module,
   type ModuleStatus,
   type ReportAsk,
@@ -115,6 +117,30 @@ export function problems(): string[] {
     }
     if (ask.status === 'open' && ask.fixed) {
       found.push(`Ask "${ask.id}" is open but has a \`fixed\` date.`);
+    }
+    for (const event of ask.history ?? []) {
+      if (!DATE.test(event.date)) {
+        found.push(
+          `Ask "${ask.id}": history date "${event.date}" is not YYYY-MM-DD.`,
+        );
+      }
+    }
+    const dates = (ask.history ?? []).map((event) => event.date);
+    if (
+      dates.some(
+        (date, index) => index > 0 && date > (dates[index - 1] ?? date),
+      )
+    ) {
+      found.push(`Ask "${ask.id}": history is not newest first.`);
+    }
+    for (const id of ask.dependsOn ?? []) {
+      if (id === ask.id) found.push(`Ask "${ask.id}" depends on itself.`);
+      else if (!askOf(id)) {
+        found.push(`Ask "${ask.id}" depends on unknown ask "${id}".`);
+      }
+    }
+    if (new Set(ask.accept ?? []).size !== (ask.accept ?? []).length) {
+      found.push(`Ask "${ask.id}" repeats an \`accept\` item.`);
     }
     const proof = recordedFor(checkId({ kind: 'ask', ask: ask.id }));
     if (ask.status === 'claimed' && proof?.outcome === 'passed') {
@@ -313,6 +339,7 @@ function toReportAsk(
   appId: AppId,
   checks: ReadonlyMap<string, CheckReport>,
 ): ReportAsk {
+  const check = checks.get(checkId({ kind: 'ask', ask: ask.id }));
   return {
     ...ask,
     modules: APPS[appId].modules
@@ -320,8 +347,42 @@ function toReportAsk(
       .map(({ id, name, status }) => ({ id, name, status })),
     otherApps: appsOf(ask).filter((id) => id !== appId),
     waitingOn: waitingOnAsk(ask),
-    check: checks.get(checkId({ kind: 'ask', ask: ask.id })),
+    check,
+    criteria: criteriaOf(ask, check),
+    dependsOnAsks: (ask.dependsOn ?? []).flatMap((id) => {
+      const other = askOf(id);
+      return other ? [linkOf(other)] : [];
+    }),
+    waitingOnThis: ASKS.filter(
+      (other) => other.status !== 'fixed' && other.dependsOn?.includes(ask.id),
+    ).map(linkOf),
   };
+}
+
+function linkOf({ id, title, status }: Ask): AskLink {
+  return { id, title, status };
+}
+
+/**
+ * The ask's checklist, each item marked from the step of the same name in
+ * its probe's last run. An item no step ran is "not tried".
+ */
+export function criteriaOf(
+  ask: Ask,
+  check: CheckEvidence | undefined,
+): Criterion[] {
+  return (ask.accept ?? []).map((text) => {
+    const step = check?.steps.find((candidate) => candidate.title === text);
+    const result =
+      step?.outcome === 'passed'
+        ? 'met'
+        : step?.outcome === 'failed'
+          ? 'not-met'
+          : 'not-tried';
+    const criterion: Criterion = { text, result };
+    if (step?.note) criterion.note = step.note;
+    return criterion;
+  });
 }
 
 /**

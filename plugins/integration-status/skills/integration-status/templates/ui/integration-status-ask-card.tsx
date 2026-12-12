@@ -2,13 +2,21 @@
 
 import * as React from 'react';
 
-import { Check, Copy } from 'lucide-react';
 import { cn } from '__SCOPE__/ui/lib/utils';
 import { Button } from '__SCOPE__/ui/components/button';
-import { APP_NAMES } from '__SCOPE__/integration-status/labels';
-import type { ReportAsk } from '__SCOPE__/integration-status/types';
+import { Check, Copy, Minus, Square, X } from 'lucide-react';
 import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
+import type {
+  AskLink,
+  Criterion,
+  ReportAsk,
+} from '__SCOPE__/integration-status/types';
 import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
+import {
+  APP_NAMES,
+  ASK_STATUS_INFO,
+  checklistByHand,
+} from '__SCOPE__/integration-status/labels';
 import {
   IntegrationAskBadges,
   IntegrationVerificationBadge,
@@ -27,6 +35,29 @@ function askText(ask: ReportAsk): string {
     `What: ${ask.what}`,
     `Why: ${ask.why}`,
     ...(ask.details ?? []).map((detail) => `- ${detail}`),
+    ...(ask.criteria.length
+      ? [
+          '',
+          'Done when:',
+          ...ask.criteria.map((item) =>
+            check
+              ? `${CRITERION_TEXT[item.result]} ${item.text}${item.note ? ` (${item.note})` : ''}`
+              : `[ ] ${item.text}`,
+          ),
+        ]
+      : []),
+    ...(ask.dependsOnAsks.length
+      ? [
+          `Depends on: ${ask.dependsOnAsks.map((other) => other.title).join('; ')}`,
+        ]
+      : []),
+    ...(ask.history?.length
+      ? [
+          '',
+          'History:',
+          ...ask.history.map((event) => `- ${event.date}: ${event.text}`),
+        ]
+      : []),
     ...(check
       ? [
           '',
@@ -43,6 +74,70 @@ function askText(ask: ReportAsk): string {
 
 const LABEL =
   'text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase';
+
+const CRITERION_TEXT: Record<Criterion['result'], string> = {
+  met: '[met]',
+  'not-met': '[not met]',
+  'not-tried': '[not tried]',
+};
+
+/**
+ * One checklist item with its mark from the probe's last run, or an empty
+ * box when no probe ticks it (`byHand`).
+ */
+function CriterionItem({ item, byHand }: { item: Criterion; byHand: boolean }) {
+  return (
+    <li className="flex gap-2 leading-snug">
+      {byHand ? (
+        <Square
+          aria-label="Not ticked yet"
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        />
+      ) : item.result === 'met' ? (
+        <Check
+          aria-label="Met"
+          className="mt-0.5 size-4 shrink-0 text-success"
+        />
+      ) : item.result === 'not-met' ? (
+        <X
+          aria-label="Not met"
+          className="mt-0.5 size-4 shrink-0 text-destructive"
+        />
+      ) : (
+        <Minus
+          aria-label="Not tried"
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        />
+      )}
+      <span className="min-w-0">
+        <IntegrationStatusText text={item.text} />
+        {item.note ? (
+          <span className="block text-xs text-muted-foreground">
+            {item.note}
+          </span>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+/** Other asks, as links to their cards. */
+function AskLinks({ links }: { links: ReadonlyArray<AskLink> }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {links.map((link) => (
+        <li key={link.id} className="leading-snug">
+          <a href={`#ask-${link.id}`} className="hover:underline">
+            {link.title}
+          </a>{' '}
+          <span className="text-xs text-muted-foreground">
+            ({ASK_STATUS_INFO[link.status].label.toLowerCase()})
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 interface IntegrationStatusAskCardProps extends React.ComponentProps<'article'> {
   ask: ReportAsk;
@@ -153,6 +248,67 @@ function IntegrationStatusAskCard({
             </ul>
           ) : null}
         </dd>
+        {ask.criteria.length ? (
+          <>
+            <dt className={LABEL}>Done when</dt>
+            <dd className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-xs text-muted-foreground">
+                {ask.check
+                  ? `${ask.criteria.filter((item) => item.result === 'met').length} of ${ask.criteria.length} met in the last probe run (${ask.check.date})`
+                  : checklistByHand(ask.audience).replace(/^./, (first) =>
+                      first.toUpperCase(),
+                    )}
+              </span>
+              <ul className="flex flex-col gap-1.5">
+                {ask.criteria.map((item) => (
+                  <CriterionItem
+                    key={item.text}
+                    item={item}
+                    byHand={!ask.check}
+                  />
+                ))}
+              </ul>
+            </dd>
+          </>
+        ) : null}
+        {ask.dependsOnAsks.length ? (
+          <>
+            <dt className={LABEL}>Depends on</dt>
+            <dd className="min-w-0">
+              <AskLinks links={ask.dependsOnAsks} />
+            </dd>
+          </>
+        ) : null}
+        {ask.waitingOnThis.length ? (
+          <>
+            <dt className={LABEL}>Waiting on this</dt>
+            <dd className="min-w-0">
+              <AskLinks links={ask.waitingOnThis} />
+            </dd>
+          </>
+        ) : null}
+        {ask.history?.length ? (
+          <>
+            <dt className={LABEL}>History</dt>
+            <dd className="min-w-0">
+              <ol className="flex flex-col gap-1.5">
+                {ask.history.map((event) => (
+                  <li
+                    key={`${event.date}-${event.text}`}
+                    className="flex gap-3 leading-snug"
+                  >
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                      {event.date}
+                    </span>
+                    <span className="min-w-0">
+                      <IntegrationStatusText text={event.text} />
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </dd>
+          </>
+        ) : null}
         {ask.answer ? (
           <>
             <dt className={LABEL}>Answer</dt>

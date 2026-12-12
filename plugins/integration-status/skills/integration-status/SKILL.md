@@ -32,7 +32,7 @@ Follow [references/scaffold.md](references/scaffold.md). In short: detect the pa
 
 ## Maintain: when to log
 
-Log on every one of these events. Read [references/data-model.md](references/data-model.md) for field rules and examples before writing an entry.
+Log on every one of these events. Read [references/data-model.md](references/data-model.md) for field rules and examples before writing an entry, and [references/writing.md](references/writing.md) for how to word it: plain words both engineers and non-technical staff can act on, concrete and complete, no word limits and no fog.
 
 | Event | Update |
 |---|---|
@@ -41,12 +41,12 @@ Log on every one of these events. Read [references/data-model.md](references/dat
 | Endpoints exist but the screen is not wired yet | Module → `ready` |
 | Endpoints exist but an ask stops the work | Module → `blocked`; link the ask ids in `asks` |
 | No endpoint yet | Module → `no-backend`; add a `missing` ask if one is needed |
-| A backend bug, gap, contract mismatch, security hole or environment problem is found | New ask: `where` / `what` / `why`, `kind`, `priority`, `logged` = today; link it from every module it limits |
-| A product decision blocks a screen | Ask with `audience: 'product'`, `kind: 'question'` |
-| The backend says an ask is fixed | `status: 'claimed'`, `claimed` = today. It still holds its modules up |
+| A backend bug, gap, contract mismatch, security hole or environment problem is found | New ask: `where` / `what` / `why`, `kind`, `priority`, `logged` = today, an `accept` checklist (observable results that close it), a first `history` event, `dependsOn` for any ask it waits on; link it from every module it limits |
+| A product decision blocks a screen | Ask with `audience: 'product'`, `kind: 'question'`: the decision and its options; `accept` = the decisions that close it |
+| The backend says an ask is fixed | `status: 'claimed'`, `claimed` = today, a `history` event. It still holds its modules up |
 | A claimed fix is checked on the test backend and holds | `status: 'fixed'`, `fixed` = today, `answer`; update the modules it unblocked. Never delete a fixed ask |
-| A claimed fix is checked and does not hold | Leave it `claimed`; put what happened in `details` |
-| An open ask is re-checked and still broken | Update `logged` to the re-check date and refresh `what`/`why` if the behaviour changed |
+| A claimed fix is checked and does not hold | Leave it `claimed`; add a `history` event saying what happened |
+| An open ask is re-checked and still broken | Add a dated `history` event with what the re-check showed; refresh `what`/`why` if the behaviour changed |
 | A pending item is done or confirmed | Remove it. If nothing holds the module back any more, promote it to `connected` |
 | A new screen is built with no backend work | Add the module (`ready` or `no-backend`) so nothing is invisible |
 
@@ -65,7 +65,7 @@ Read [references/smoke.md](references/smoke.md) before writing a check. Two kind
 | An ask is logged | A **probe** asserting what the ask asks for (it is the repro, kept) | `smoke/asks/<ask-id>.probe.ts` |
 | A screen is wired (`connected` or `partial`) | A **smoke** that opens it and asserts real backend data is on it | `smoke/modules/<app>/<module-id>.smoke.ts` |
 
-Every check declares `intent` (what a pass proves), `gaps` (what it does not: be honest, an empty list is flagged on the page) and `strength`. The entry's status sets the expectation, so do not add your own "expect failure" logic:
+A probe for an ask with an `accept` checklist runs one `criterion` step per item, worded the same, so the page ticks each one. Every check declares `intent` (what a pass proves), `gaps` (what it does not: be honest, an empty list is flagged on the page) and `strength` (`reachable`: responds only; `data`: returns real data; `behaviour`: does the job). The entry's status sets the expectation, so do not add your own "expect failure" logic:
 
 | Status | Probe or smoke | A surprise means |
 |---|---|---|
@@ -78,7 +78,7 @@ Every check declares `intent` (what a pass proves), `gaps` (what it does not: be
 Then:
 
 1. `pnpm status:smoke` runs the suite and records nothing. Use it freely.
-2. Read the result. A check that fails for the wrong reason (401, timeout) says nothing about the status: fix the check or the environment first.
+2. Read the result. A check that fails for the wrong reason (401, timeout) says nothing about the status: fix the check or the environment first. A screen check whose app is not running is skipped with the reason, not failed: start the app and run it again.
 3. Change the statuses the result calls for. The suite never edits the data; you do.
 4. `pnpm status:smoke --record`, then `pnpm status:doc`. Commit the checks, `src/data/evidence.ts`, the data and the doc together in the log commit.
 

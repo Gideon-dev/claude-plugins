@@ -1,15 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type {
   Reporter,
   Suite,
   TestCase,
   TestResult,
 } from '@playwright/test/reporter';
+
+import { APP_DOWN } from './app-down';
+import type { CheckRecord } from './helpers';
 import { EVIDENCE } from '../src/data/evidence';
 import type { CheckEvidence } from '../src/types';
-import type { CheckRecord } from './helpers';
 
 /** The attachment name helpers.ts writes each check's record under. */
 const ATTACHMENT = 'integration-status';
@@ -50,7 +52,9 @@ function commit(): string | undefined {
 
 function sourceOf(file: string): string {
   try {
-    const lines = readFileSync(file, 'utf8').replaceAll('\r\n', '\n').split('\n');
+    const lines = readFileSync(file, 'utf8')
+      .replaceAll('\r\n', '\n')
+      .split('\n');
     return lines.length > MAX_SOURCE_LINES
       ? [...lines.slice(0, MAX_SOURCE_LINES), '// … cut'].join('\n')
       : lines.join('\n').trimEnd();
@@ -76,22 +80,30 @@ function merge(
 ): CheckEvidence[] {
   const byId = new Map(before.map((entry) => [entry.id, entry]));
   for (const entry of results) byId.set(entry.id, entry);
-  return [...byId.values()]
-    .filter((entry) => existsSync(resolve(ROOT, entry.file)))
-    .sort((a, b) => a.id.localeCompare(b.id));
+  return (
+    [...byId.values()]
+      .filter((entry) => existsSync(resolve(ROOT, entry.file)))
+      // oxlint-disable-next-line unicorn/no-array-sort -- a fresh array; toSorted needs the es2023 lib
+      .sort((a, b) => a.id.localeCompare(b.id))
+  );
 }
 
 function readLastRun(): CheckEvidence[] {
   try {
-    const raw: unknown = JSON.parse(readFileSync(LAST_RUN, 'utf8'));
-    const entries = (raw as { entries?: unknown }).entries;
-    return Array.isArray(entries) ? (entries as CheckEvidence[]) : [];
+    // This reporter wrote the file itself, so its shape is trusted.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const raw = JSON.parse(readFileSync(LAST_RUN, 'utf8')) as {
+      entries?: CheckEvidence[];
+    };
+    return Array.isArray(raw.entries) ? raw.entries : [];
   } catch {
     return [];
   }
 }
 
-async function writeEvidence(entries: ReadonlyArray<CheckEvidence>): Promise<void> {
+async function writeEvidence(
+  entries: ReadonlyArray<CheckEvidence>,
+): Promise<void> {
   let text = [
     "import type { CheckEvidence } from '../types';",
     '',
@@ -115,6 +127,8 @@ async function writeEvidence(entries: ReadonlyArray<CheckEvidence>): Promise<voi
 
 class IntegrationStatusReporter implements Reporter {
   private readonly results = new Map<string, CheckEvidence>();
+  /** Checks skipped because their app wasn't running, and the reason. */
+  private readonly appDown = new Map<string, string>();
   private readonly date = today();
   private readonly commit = commit();
 
@@ -123,12 +137,24 @@ class IntegrationStatusReporter implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    const down = result.annotations.find(
+      (annotation) => annotation.type === APP_DOWN,
+    );
+    if (down?.description) {
+      const reason = result.annotations.find(
+        (annotation) => annotation.type === 'skip',
+      )?.description;
+      this.appDown.set(down.description, reason ?? 'its app is not running');
+      return;
+    }
     const attachment = result.attachments.find(
       (candidate) => candidate.name === ATTACHMENT,
     );
     if (!attachment?.body) return;
     let record: CheckRecord;
     try {
+      // Written by helpers.ts in the same run, so its shape is trusted.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       record = JSON.parse(attachment.body.toString('utf8')) as CheckRecord;
     } catch {
       return;
@@ -148,11 +174,26 @@ class IntegrationStatusReporter implements Reporter {
 
   async onEnd(): Promise<void> {
     const results = [...this.results.values()];
+    const reasons = new Set(this.appDown.values());
+    if (reasons.size) {
+      console.log(
+        `\n${this.appDown.size} screen ${this.appDown.size === 1 ? 'check' : 'checks'} not run (nothing recorded for them):\n${[...reasons].map((reason) => `  - ${reason}`).join('\n')}`,
+      );
+    }
     if (!existsSync(dirname(LAST_RUN))) return;
     writeFileSync(
       LAST_RUN,
       `${JSON.stringify(
-        { at: new Date().toISOString(), entries: merge(readLastRun(), results) },
+        {
+          at: new Date().toISOString(),
+          // A check whose app was down didn't run: an earlier unrecorded
+          // result for it (say, from an earlier run with the app down) is
+          // dropped rather than shown as what the screen does now.
+          entries: merge(
+            readLastRun().filter((entry) => !this.appDown.has(entry.id)),
+            results,
+          ),
+        },
         null,
         2,
       )}\n`,

@@ -1,6 +1,6 @@
 # dev-plugins
 
-A Claude Code plugin marketplace. One plugin so far: **integration-status** (v2.0.1).
+A Claude Code plugin marketplace. One plugin so far: **integration-status** (v2.2.0).
 
 This README is the handbook: what the plugin is for, how to work with it day to day, every command, and what each part does and does not prove. The skill's own references go deeper and are linked where they matter.
 
@@ -110,6 +110,11 @@ A `pending` item explains a partly connected module beyond its asks. Its owner i
 | `kind` | `security` · `bug` · `missing` · `contract` · `environment` · `question` |
 | `priority` | `urgent` · `high` · `normal` · `low` |
 | `audience` | `backend`, or `product` for a decision no endpoint can fix |
+| `accept` | **Done when**: a checklist of observable results that close the ask ("A ticket comes with its `reference`"). The probe ticks each item met, not met or not tried; a product ask's items are decisions, ticked by hand |
+| `dependsOn` | Asks this one waits on (a deploy, another fix). Shown as "Depends on", and on the other ask as "Waiting on this" |
+| `history` | Dated events, newest first: logged, re-checked, claimed, reopened, and what each showed |
+
+How to word all of it, so engineers and non-technical staff can both act on it: [`references/writing.md`](plugins/integration-status/skills/integration-status/references/writing.md). Plain words, concrete facts, who acts and what's next; no word limits, no fog, never a test account's name or email.
 
 | Ask status | Means | Who acts |
 |---|---|---|
@@ -237,8 +242,8 @@ What happens, and who does it, for each situation. With the plugin installed, Cl
 
 1. **Verify it first**: call the endpoint and record what really happens. Don't log from reading the spec alone.
 2. Check for an existing ask for the same fault; update it rather than duplicating.
-3. Add the ask with `where`, `what`, `why`, `kind`, `priority`, `logged` = today, and link it from every module it limits (those modules become **blocked** or **partly connected**).
-4. *With the smoke layer:* the call you made to verify it becomes its probe, `smoke/asks/<ask-id>.probe.ts`. It asserts **what the ask asks for**, so it fails today.
+3. Add the ask with `where`, `what`, `why`, `kind`, `priority`, `logged` = today, an `accept` checklist and a first `history` event, and link it from every module it limits (those modules become **blocked** or **partly connected**).
+4. *With the smoke layer:* the call you made to verify it becomes its probe, `smoke/asks/<ask-id>.probe.ts`, one `criterion` step per checklist item. It asserts **what the ask asks for**, so it fails today.
 5. `pnpm status:doc`, then the log commit.
 
 A product decision blocking a screen is an ask too, with `audience: 'product'` and `kind: 'question'`.
@@ -247,7 +252,7 @@ A product decision blocking a screen is an ask too, with `audience: 'product'` a
 
 1. Mark the ask **claimed**, with `claimed` = today. It still holds its modules up.
 2. Check it:
-   - *With the smoke layer:* `pnpm status:smoke asks/<ask-id>.probe.ts`. **Fix confirmed** → go on. **Fix not on test yet** → leave it claimed and put what happened in `details`.
+   - *With the smoke layer:* `pnpm status:smoke asks/<ask-id>.probe.ts`. **Fix confirmed** → go on. **Fix not on test yet** → leave it claimed and add a `history` event saying what happened.
    - *Without:* check it on the test backend by hand, then tell Claude what you saw.
 3. If it holds: mark it **fixed** with `fixed` = today and an `answer`, and promote the modules it unblocked.
 4. `pnpm status:doc`, then the log commit.
@@ -259,7 +264,7 @@ No commit triggers this, so say it: "I checked X on staging and it works." Claud
 ### Running and recording the suite (smoke layer)
 
 1. `pnpm status:smoke`, which records nothing.
-2. Read the result. **A check that fails for the wrong reason (401, timeout, server unreachable) says nothing about the status.** Fix the check or the environment first.
+2. Read the result. **A check that fails for the wrong reason (401, timeout) says nothing about the status.** Fix the check or the environment first. A screen check whose app isn't running is skipped with the reason, not failed, and leaves nothing behind: start the app and run it again.
 3. Change the statuses the result calls for (see [verdicts](#what-a-result-means)). The suite never edits the data: Claude or you do.
 4. `pnpm status:smoke --record`, then `pnpm status:doc`.
 5. Commit the checks, `src/data/evidence.ts`, the data and the doc together in the log commit.
@@ -328,11 +333,13 @@ Every check declares:
 
 | Strength | A pass proves |
 |---|---|
-| Responds only (`reachable`) | It responds, nothing more. Flagged as weak |
-| Returns real data (`data`) | Real data came back from the backend |
-| Does the job (`behaviour`) | The action was done and its result confirmed |
+| Responds only (`reachable`) | It answered with the right status code. What came back was not checked. Flagged as weak (amber) |
+| Returns real data (`data`) | A field or value the screen needs came back from the backend |
+| Does the job (`behaviour`) | The action was done and its result read back |
 
-On top of the declared gaps, the page derives a **critique** from each record and shows it under "What a pass does not prove":
+A probe for an ask with an `accept` checklist runs one `criterion` step per item, so the page shows **Done when** with each item met, not met, or not tried (with the reason).
+
+The page shows the declared gaps under **Not covered by this test**. It also derives a **critique** from each record and shows it under **Worth knowing**:
 
 - No gaps declared
 - Strength is only `reachable`
@@ -421,7 +428,7 @@ Ship with the plugin; Node, no dependencies. They are on in a repo when `package
 
 | Hook | Does |
 |---|---|
-| **Stop** | Sends Claude back **once** if a commit in this session wired the API with no later `docs(integration-status)` log commit (or commit touching the data). With the smoke layer, also once if wiring was committed with no check added or changed, or if the suite ran and its result calls for a change the data does not show |
+| **Stop** | Sends Claude back **once** if a commit in this session wired the API with no later `docs(integration-status)` log commit (or commit touching the data). With the smoke layer, also once if wiring was committed with no check added or changed, or if the suite ran and found something someone should act on now (a break, an unannounced fix, a status to update). Results as expected, and fixes not on test yet, never send it back |
 | **SessionStart** | Remembers where the session started. With the smoke layer, on a fresh session, tells Claude what the recorded evidence and the last unrecorded run found, and (if you opted in) that the last run is old |
 
 "Sends back once" means: if Claude is stopped and still has nothing to do, it explains in one line and the stop goes through. A hook error, no git or no config always lets the stop through. Only commits count; uncommitted wiring and commits made outside a Claude session are not seen.
@@ -487,7 +494,7 @@ Probably sign-in, not the fault the ask describes; the page flags it. Check `INT
 
 ### A check says it could not reach the server
 
-The app isn't running at `INTEGRATION_STATUS_APP_URL_<APP>` (default `http://localhost:<dev port>`), or the test backend is down. This says nothing about the status; start the app and run it again.
+The test backend is down or unreachable. This says nothing about the status; run it again once it answers. (An app that isn't running at `INTEGRATION_STATUS_APP_URL_<APP>`, default `http://localhost:<dev port>`, no longer fails its screen checks: they are skipped with "<app> is not running at <url>", nothing is recorded for them, and the run lists the apps that were down. Start the app and run them again.)
 
 ### "The smoke layer needs @playwright/test"
 
@@ -528,6 +535,7 @@ plugins/integration-status/
       scaffold.md                set up a new repo
       data-model.md              field rules and examples
       smoke.md                   writing and running checks
+      writing.md                 how to word modules, asks and checks
       upgrade-v2.md              v1 → v2, stage by stage
       hook-config.md             per-repo hook settings
     templates/
@@ -548,7 +556,7 @@ packages/integration-status/
     data/<app>.ts  data/asks.ts  data/evidence.ts
   smoke/                         only with the smoke layer
     helpers.ts                   probeAsk() and smokeModule()
-    run.mjs  schedule.mjs  playwright.config.ts  reporter.ts  auth.setup.ts
+    run.mjs  schedule.mjs  playwright.config.ts  reporter.ts  auth.setup.ts  app-down.ts
     asks/<ask-id>.probe.ts
     modules/<app>/<module-id>.smoke.ts
 apps/<app>/src/app/integration-status/page.tsx

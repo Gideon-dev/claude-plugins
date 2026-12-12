@@ -12,6 +12,7 @@ import {
   allChecks,
   appsOf,
   countStatuses,
+  criteriaOf,
   validate,
   waitingOnAsk,
   waitingOnModule,
@@ -25,6 +26,7 @@ import {
   VERDICT_INFO,
   VERIFICATION_INFO,
   WAITING_LABELS,
+  checklistByHand,
 } from './labels';
 import {
   APP_IDS,
@@ -140,6 +142,29 @@ function blocks(ask: Ask): string {
   return parts.join('; ');
 }
 
+const CRITERION_MARK = { met: '✓', 'not-met': '✗', 'not-tried': '–' } as const;
+
+/** The `accept` checklist, each item marked from the probe's last run. */
+function renderCriteria(ask: Ask, check: CheckReport | undefined): string[] {
+  const criteria = criteriaOf(ask, check);
+  if (criteria.length === 0) return [];
+  // No probe: a plain checklist, ticked off by hand, not a run that skipped.
+  if (!check) {
+    return [
+      `- **Done when** (${checklistByHand(ask.audience)}):`,
+      ...criteria.map((item) => `  - [ ] ${item.text}`),
+    ];
+  }
+  const met = criteria.filter((item) => item.result === 'met').length;
+  return [
+    `- **Done when** (${met} of ${criteria.length} met, ${check.date}):`,
+    ...criteria.map(
+      (item) =>
+        `  - ${CRITERION_MARK[item.result]} ${item.text}${item.note ? ` _(${item.note})_` : ''}`,
+    ),
+  ];
+}
+
 function renderAsk(
   ask: Ask,
   checks: ReadonlyMap<string, CheckReport>,
@@ -158,6 +183,9 @@ function renderAsk(
       .join(', ')}`,
   ].join(' · ');
   const blocked = blocks(ask);
+  const waitingOnThis = ASKS.filter(
+    (other) => other.status !== 'fixed' && other.dependsOn?.includes(ask.id),
+  );
   return [
     `### <a id="ask-${ask.id}"></a>${ask.title}`,
     '',
@@ -167,7 +195,22 @@ function renderAsk(
     `- **What:** ${ask.what}`,
     `- **Why:** ${ask.why}`,
     ...(ask.details ?? []).map((detail) => `  - ${detail}`),
+    ...renderCriteria(ask, check),
+    ...(ask.dependsOn?.length
+      ? [`- **Depends on:** ${ask.dependsOn.map(askLink).join(', ')}`]
+      : []),
+    ...(waitingOnThis.length
+      ? [
+          `- **Waiting on this:** ${waitingOnThis.map((other) => askLink(other.id)).join(', ')}`,
+        ]
+      : []),
     ...(blocked ? [`- **Blocks:** ${blocked}`] : []),
+    ...(ask.history?.length
+      ? [
+          '- **History:**',
+          ...ask.history.map((event) => `  - ${event.date}: ${event.text}`),
+        ]
+      : []),
     ...(check
       ? [
           `- **Check:** ${check.intent} Last run ${check.date}: ${check.outcome}${check.verdict ? ` (${VERDICT_INFO[check.verdict].label.toLowerCase()})` : ''}.`,

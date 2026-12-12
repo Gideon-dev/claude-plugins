@@ -276,20 +276,27 @@ export const STRENGTH_INFO: Record<Strength, LabelInfo> = {
   },
 };
 
+/** One field of every entry, keyed as the record is. */
+function pick<Key extends string>(
+  info: Record<Key, LabelInfo>,
+  field: 'label' | 'meaning',
+): Record<Key, string> {
+  const out: Partial<Record<Key, string>> = {};
+  for (const key in info) out[key] = info[key][field];
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every key of `info` was just filled in
+  return out as Record<Key, string>;
+}
+
 function labelsOf<Key extends string>(
   info: Record<Key, LabelInfo>,
 ): Record<Key, string> {
-  const out = {} as Record<Key, string>;
-  for (const key of Object.keys(info) as Key[]) out[key] = info[key].label;
-  return out;
+  return pick(info, 'label');
 }
 
 function meaningsOf<Key extends string>(
   info: Record<Key, LabelInfo>,
 ): Record<Key, string> {
-  const out = {} as Record<Key, string>;
-  for (const key of Object.keys(info) as Key[]) out[key] = info[key].meaning;
-  return out;
+  return pick(info, 'meaning');
 }
 
 export const STATUS_LABELS = labelsOf(STATUS_INFO);
@@ -300,6 +307,16 @@ export const KIND_LABELS = labelsOf(KIND_INFO);
 export const PRIORITY_LABELS = labelsOf(PRIORITY_INFO);
 export const VERDICT_LABELS = labelsOf(VERDICT_INFO);
 export const STRENGTH_LABELS = labelsOf(STRENGTH_INFO);
+
+/**
+ * What an ask's checklist says when no probe ticks it: a product decision
+ * never gets one, and a backend ask without one is checked by hand.
+ */
+export function checklistByHand(audience: 'backend' | 'product'): string {
+  return audience === 'product'
+    ? 'a decision, ticked off by hand when product answers'
+    : 'no probe, so ticked off by hand once checked on the test backend';
+}
 
 /** "Meaning. Who acts: X. Next: Y." for a tooltip. */
 export function explain(info: LabelInfo): string {

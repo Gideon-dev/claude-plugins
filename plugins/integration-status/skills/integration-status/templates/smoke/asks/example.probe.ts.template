@@ -1,4 +1,4 @@
-import { expect, probeAsk } from '../helpers';
+import { NotTried, expect, probeAsk } from '../helpers';
 
 /*
  * Copy to smoke/asks/<ask-id>.probe.ts, one file per ask, then delete this
@@ -6,44 +6,83 @@ import { expect, probeAsk } from '../helpers';
  * ask is open the probe is expected to fail, and the day it passes you are
  * told the backend fixed it.
  *
- * Assert on status codes and on the presence or type of fields. Do not
- * print response bodies in messages: failures are shown on a page with no
- * sign-in.
+ * One `criterion` per item of the ask's `accept` checklist, worded exactly
+ * the same. This probe goes with an ask like:
+ *
+ *   accept: [
+ *     'Saving the profile without `phone` succeeds',
+ *     'The new first name reads back from the profile',
+ *     'A short bio saves and reads back',
+ *   ],
+ *
+ * Each criterion returns a short note of what it found, fails (an `expect`)
+ * when the item is not met, or throws `NotTried` when there is nothing to
+ * try it on. The probe carries on to the next item either way, and fails at
+ * the end listing the items not met; the page ticks each one.
+ *
+ * Assert on status codes and on fields and values the screen needs. Never
+ * put a response body, token or password in a message or a note: they are
+ * shown on a page with no sign-in.
  */
 probeAsk(
   'profile-update-500',
   {
-    intent: '`PATCH /api/users/me` accepts a body without `phone`.',
+    intent:
+      'Passes when a profile saves without `phone`, and what was saved reads back: the first name and, where the backend offers it, the bio.',
     gaps: [
-      'Only `firstName` is tried.',
-      'Does not check other optional fields.',
+      'Only the first name and bio are tried; other optional fields are not.',
+      'Runs as one test account.',
     ],
     strength: 'behaviour',
   },
-  async ({ request, step }) => {
-    const before = await step('Read the profile', async () => {
+  async ({ request, criterion }) => {
+    const read = async (): Promise<Record<string, unknown>> => {
       const response = await request.get('/api/users/me');
       expect(response.status(), 'GET /api/users/me').toBe(200);
-      return (await response.json()) as { firstName: string };
-    });
+      const body: unknown = await response.json();
+      return typeof body === 'object' && body !== null
+        ? { ...body }
+        : {};
+    };
+    const before = await read();
 
-    await step('Update the first name only', async () => {
-      const response = await request.patch('/api/users/me', {
-        data: { firstName: 'Ada' },
+    try {
+      await criterion(
+        'Saving the profile without `phone` succeeds',
+        async () => {
+          const response = await request.patch('/api/users/me', {
+            data: { firstName: 'Ada' },
+          });
+          expect(response.status(), 'PATCH without phone').toBe(200);
+          return 'saved without phone';
+        },
+      );
+
+      await criterion(
+        'The new first name reads back from the profile',
+        async () => {
+          expect((await read()).firstName, 'firstName after saving').toBe(
+            'Ada',
+          );
+          return 'first name reads back';
+        },
+      );
+
+      await criterion('A short bio saves and reads back', async () => {
+        if (!('bio' in before)) {
+          throw new NotTried('the profile has no `bio` field to save');
+        }
+        await request.patch('/api/users/me', {
+          data: { bio: 'E2E smoke bio' },
+        });
+        expect((await read()).bio, 'bio after saving').toBe('E2E smoke bio');
+        return 'bio reads back';
       });
-      expect(response.status(), 'PATCH without phone').toBe(200);
-    });
-
-    await step('Confirm it was saved', async () => {
-      const response = await request.get('/api/users/me');
-      const body = (await response.json()) as { firstName: string };
-      expect(body.firstName, 'firstName after the update').toBe('Ada');
-    });
-
-    await step('Clean up: restore the first name', async () => {
+    } finally {
+      // Clean up whatever happened: the account ends as it started.
       await request.patch('/api/users/me', {
-        data: { firstName: before.firstName },
+        data: { firstName: before.firstName, bio: before.bio },
       });
-    });
+    }
   },
 );

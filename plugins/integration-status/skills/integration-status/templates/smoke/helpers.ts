@@ -4,6 +4,9 @@ import {
   type TestInfo,
   test,
 } from '@playwright/test';
+
+import { APP_DOWN } from './app-down';
+import { APPS } from '../src/report';
 import { ASKS } from '../src/data/asks';
 import {
   askVerdict,
@@ -11,7 +14,6 @@ import {
   moduleVerdict,
   onlyChecksHold,
 } from '../src/evidence';
-import { APPS } from '../src/report';
 import type {
   AppId,
   Ask,
@@ -37,6 +39,7 @@ import type {
  *   module partial     reported either way; a pass is the evidence to promote
  *                      once no open or claimed ask or other work holds it
  *   module otherwise   skipped
+ *   app not running    skipped, with the reason; nothing is recorded
  *
  * A check never edits the data. It records what happened (method, path and
  * status of each request, each step's outcome, the assertion message) as an
@@ -52,13 +55,74 @@ export interface CheckMeta {
   strength: Strength;
 }
 
-type Step = <Value>(title: string, body: () => Promise<Value>) => Promise<Value>;
+type Step = <Value>(
+  title: string,
+  body: () => Promise<Value>,
+) => Promise<Value>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+const reachable = new Map<string, Promise<boolean>>();
+
+/** Connection errors that mean nothing is listening at the address. */
+const NOT_LISTENING = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EHOSTUNREACH',
+  'EADDRNOTAVAIL',
+]);
+
+function notListening(error: unknown): boolean {
+  const cause =
+    error instanceof Error && isRecord(error.cause) ? error.cause : {};
+  return typeof cause.code === 'string' && NOT_LISTENING.has(cause.code);
+}
+
+/**
+ * Whether the app is running at its address. Any HTTP answer counts, even
+ * an error page, and so does a slow one (a dev server compiling): only a
+ * refused connection means the app is not running. Asked once per app per
+ * worker.
+ */
+function isUp(baseURL: string): Promise<boolean> {
+  let answer = reachable.get(baseURL);
+  if (!answer) {
+    answer = fetch(baseURL, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(10_000),
+    }).then(
+      () => true,
+      (error: unknown) => !notListening(error),
+    );
+    reachable.set(baseURL, answer);
+  }
+  return answer;
+}
+
+/** Call inside a criterion when it cannot be tried; the reason is shown. */
+export class NotTried extends Error {}
+
+/**
+ * One item of the ask's `accept` checklist. `text` must match the item word
+ * for word. The body returns a short note on what it found ("682 of 715
+ * served"), throws (an `expect` failing) when the item is not met, or throws
+ * `NotTried` when there is nothing to try it on. Either way the probe goes
+ * on to the next item, and fails at the end if any item was not met.
+ */
+type Criterion = (
+  text: string,
+  body: () => Promise<string | void>,
+) => Promise<void>;
 
 export interface ProbeContext {
   /** Playwright's request context; every call is recorded. */
   request: APIRequestContext;
   /** A named step, shown on the page with its outcome. */
   step: Step;
+  /** One `accept` item, marked met or not met on the page. */
+  criterion: Criterion;
   ask: Ask;
 }
 
@@ -90,25 +154,42 @@ const MAX_REQUESTS = 25;
 /** The assertion message without colour codes, long values or secrets. */
 function clean(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
-  return text
-    .replaceAll(/\u001b\[[0-9;]*m/g, '')
-    .replaceAll(/Bearer\s+\S+/gi, 'Bearer [redacted]')
-    .replaceAll(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[redacted]')
-    .replaceAll(/[A-Za-z0-9+/_-]{32,}={0,2}/g, '[redacted]')
-    .replaceAll(/\s+/g, ' ')
-    .trim()
-    .slice(0, 280);
+  return (
+    text
+      // oxlint-disable-next-line no-control-regex -- strips terminal colour codes
+      .replaceAll(/\u001b\[[0-9;]*m/g, '')
+      .replaceAll(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+      .replaceAll(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[redacted]')
+      .replaceAll(/[A-Za-z0-9+/_-]{32,}={0,2}/g, '[redacted]')
+      .replaceAll(/\s+/g, ' ')
+      .trim()
+      .slice(0, 280)
+  );
 }
 
+const RECORD_ID =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+/** The path only, with record ids left out: they are the test backend's data. */
 function pathOf(url: string): string {
+  let path: string;
   try {
-    return new URL(url).pathname;
+    path = new URL(url).pathname;
   } catch {
-    return url.split('?')[0] ?? url;
+    path = url.split('?')[0] ?? url;
   }
+  return path.replaceAll(RECORD_ID, '{id}');
 }
 
-const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'fetch'];
+const HTTP_METHODS = new Set([
+  'get',
+  'post',
+  'put',
+  'patch',
+  'delete',
+  'head',
+  'fetch',
+]);
 
 /** The same request context, noting method, path and status of each call. */
 function recording(
@@ -120,7 +201,7 @@ function recording(
       const value: unknown = Reflect.get(target, property, receiver);
       if (
         typeof property !== 'string' ||
-        !HTTP_METHODS.includes(property) ||
+        !HTTP_METHODS.has(property) ||
         typeof value !== 'function'
       ) {
         return typeof value === 'function' ? value.bind(target) : value;
@@ -148,9 +229,12 @@ function recording(
 function watch(page: Page, requests: CheckRequest[]): void {
   page.on('response', (response) => {
     const type = response.request().resourceType();
-    if ((type !== 'fetch' && type !== 'xhr') || requests.length >= MAX_REQUESTS) {
-      return;
-    }
+    if (type !== 'fetch' && type !== 'xhr') return;
+    // The dev server's own calls are not the screen's.
+    if (new URL(response.url()).pathname.startsWith('/__nextjs')) return;
+    // Writes are what the check did, so they are kept past the cap on reads.
+    const isRead = response.request().method() === 'GET';
+    if (requests.length >= MAX_REQUESTS * (isRead ? 1 : 2)) return;
     requests.push({
       method: response.request().method(),
       path: pathOf(response.url()),
@@ -168,7 +252,11 @@ async function run(
     verdictOf: (outcome: CheckEvidence['outcome']) => Verdict | null;
     title: string;
   },
-  body: (step: Step, requests: CheckRequest[]) => Promise<void>,
+  body: (
+    step: Step,
+    requests: CheckRequest[],
+    steps: CheckStep[],
+  ) => Promise<void>,
 ): Promise<void> {
   const steps: CheckStep[] = [];
   const requests: CheckRequest[] = [];
@@ -186,7 +274,7 @@ async function run(
   let thrown: unknown;
   let failed = false;
   try {
-    await body(step, requests);
+    await body(step, requests, steps);
   } catch (error) {
     thrown = error;
     failed = true;
@@ -210,7 +298,8 @@ async function run(
     body: JSON.stringify(record),
     contentType: 'application/json',
   });
-  if (verdict) testInfo.annotations.push({ type: 'verdict', description: verdict });
+  if (verdict)
+    testInfo.annotations.push({ type: 'verdict', description: verdict });
 
   // Only a contradiction turns the run red.
   if (verdict === 'regression') throw thrown;
@@ -239,20 +328,59 @@ export function probeAsk(
   const ask = ASKS.find((candidate) => candidate.id === askId);
   if (!ask) throw new Error(`probeAsk: no ask "${askId}" in src/data/asks.ts`);
 
-  test(`ask ${askId}: ${ask.title}`, { tag: '@probe' }, async ({ request }, testInfo) => {
-    await run(
-      testInfo,
-      {
-        target: { kind: 'ask', ask: askId },
-        meta,
-        statusAtRun: ask.status,
-        verdictOf: (outcome) => askVerdict(ask.status, outcome),
-        title: ask.title,
-      },
-      (step, requests) =>
-        body({ request: recording(request, requests), step, ask }),
-    );
-  });
+  test(
+    `ask ${askId}: ${ask.title}`,
+    { tag: '@probe' },
+    async ({ request }, testInfo) => {
+      await run(
+        testInfo,
+        {
+          target: { kind: 'ask', ask: askId },
+          meta,
+          statusAtRun: ask.status,
+          verdictOf: (outcome) => askVerdict(ask.status, outcome),
+          title: ask.title,
+        },
+        async (step, requests, steps) => {
+          const unmet: string[] = [];
+          const criterion: Criterion = async (text, criterionBody) => {
+            if (!ask.accept?.includes(text)) {
+              throw new Error(
+                `probeAsk: "${text}" is not an \`accept\` item of "${askId}"; word it the same as in asks.ts.`,
+              );
+            }
+            try {
+              const note = await test.step(text, criterionBody);
+              steps.push({
+                title: text,
+                outcome: 'passed',
+                ...(note ? { note: clean(note) } : {}),
+              });
+            } catch (error) {
+              const skipped = error instanceof NotTried;
+              steps.push({
+                title: text,
+                outcome: skipped ? 'skipped' : 'failed',
+                note: clean(error),
+              });
+              if (!skipped) unmet.push(text);
+            }
+          };
+          await body({
+            request: recording(request, requests),
+            step,
+            criterion,
+            ask,
+          });
+          if (unmet.length) {
+            throw new Error(
+              `${unmet.length} of ${ask.accept?.length ?? 0} checklist items not met: ${unmet.join('; ')}`,
+            );
+          }
+        },
+      );
+    },
+  );
 }
 
 /**
@@ -280,34 +408,55 @@ export function smokeModule(
     );
   }
 
-  test(`module ${appId}/${moduleId}: ${entry.name}`, { tag: '@smoke' }, async ({ page }, testInfo) => {
-    test.skip(
-      entry.status !== 'connected' && entry.status !== 'partial',
-      `"${entry.status}" modules are not wired; nothing to check yet.`,
-    );
-    await run(
-      testInfo,
-      {
-        target: { kind: 'module', app: appId, module: moduleId },
-        meta,
-        statusAtRun: entry.status,
-        verdictOf: (outcome) =>
-          moduleVerdict(
-            entry.status,
-            outcome,
-            onlyChecksHold(
-              entry,
-              (id) => ASKS.find((ask) => ask.id === id)?.status,
+  test(
+    `module ${appId}/${moduleId}: ${entry.name}`,
+    { tag: '@smoke' },
+    async ({ page, baseURL }, testInfo) => {
+      test.skip(
+        entry.status !== 'connected' && entry.status !== 'partial',
+        `"${entry.status}" modules are not wired; nothing to check yet.`,
+      );
+      // An app that isn't running says nothing about its screens: the check
+      // is skipped, not failed, and the reporter forgets any earlier
+      // unrecorded result for it.
+      if (baseURL && !(await isUp(baseURL))) {
+        testInfo.annotations.push({
+          type: APP_DOWN,
+          description: checkId({
+            kind: 'module',
+            app: appId,
+            module: moduleId,
+          }),
+        });
+        test.skip(
+          true,
+          `${APPS[appId].name} is not running at ${baseURL}; start it to run this check.`,
+        );
+      }
+      await run(
+        testInfo,
+        {
+          target: { kind: 'module', app: appId, module: moduleId },
+          meta,
+          statusAtRun: entry.status,
+          verdictOf: (outcome) =>
+            moduleVerdict(
+              entry.status,
+              outcome,
+              onlyChecksHold(
+                entry,
+                (id) => ASKS.find((ask) => ask.id === id)?.status,
+              ),
             ),
-          ),
-        title: entry.name,
-      },
-      (step, requests) => {
-        watch(page, requests);
-        return body({ page, step, module: entry });
-      },
-    );
-  });
+          title: entry.name,
+        },
+        (step, requests) => {
+          watch(page, requests);
+          return body({ page, step, module: entry });
+        },
+      );
+    },
+  );
 }
 
 export { expect } from '@playwright/test';
