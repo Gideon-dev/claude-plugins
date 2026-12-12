@@ -170,7 +170,16 @@ function clean(error: unknown): string {
 const RECORD_ID =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** The path only, with record ids left out: they are the test backend's data. */
+/** A segment after one of these is a code (invite, reset, setup): never recorded. */
+const AFTER_CODE_WORD =
+  /\/(accept|view|join|verify|reset|redeem|claim|setup)\/[^/]+/gi;
+/** A long mixed-case segment with a digit reads as a code or key, not a word. */
+const CODE_LIKE = /\/(?=[\w-]*\d)(?=[\w-]*[A-Z])[\w-]{10,}(?=\/|$)/g;
+
+/**
+ * The path only, with record ids and codes left out: ids are the test
+ * backend's data, and a code (an invite, a reset link) may still work.
+ */
 function pathOf(url: string): string {
   let path: string;
   try {
@@ -178,7 +187,10 @@ function pathOf(url: string): string {
   } catch {
     path = url.split('?')[0] ?? url;
   }
-  return path.replaceAll(RECORD_ID, '{id}');
+  return path
+    .replaceAll(RECORD_ID, '{id}')
+    .replaceAll(AFTER_CODE_WORD, '/$1/{code}')
+    .replaceAll(CODE_LIKE, '/{code}');
 }
 
 const HTTP_METHODS = new Set([
