@@ -73,7 +73,7 @@ Every check declares `intent` (what a pass proves), `gaps` (what it does not: be
 | Ask `claimed` | run to find out | pass: mark it `fixed`. Fail: the claim is not met |
 | Ask `fixed` | must pass | it fails: regression |
 | Module `connected` | must pass | it fails: regression |
-| Module `partial` | run to find out | it passes: clear its `check` items, promote |
+| Module `partial` | run to find out | it passes and only `check` items hold it: clear them, promote |
 
 Then:
 

@@ -33,14 +33,38 @@ export function askVerdict(
   return passed ? 'agrees' : 'regression';
 }
 
-/** What a module's smoke result means; null when nothing is expected. */
+/**
+ * Whether only `check` items hold a module back: no linked ask is open or
+ * claimed, and every pending item is a check. Only then can a passing smoke
+ * promote it, the same test as the lag rule in the report.
+ */
+export function onlyChecksHold(
+  module: Module,
+  askStatus: (id: string) => AskStatus | undefined,
+): boolean {
+  const asksHold = (module.asks ?? []).some((id) => {
+    const status = askStatus(id);
+    return status !== undefined && status !== 'fixed';
+  });
+  const othersPending = (module.pending ?? []).some(
+    (item) => item.owner !== 'check',
+  );
+  return !asksHold && !othersPending;
+}
+
+/**
+ * What a module's smoke result means; null when nothing is expected. A
+ * partly connected module's pass is `promote` only when nothing but check
+ * items holds it back; while an ask or other work does, it `agrees`.
+ */
 export function moduleVerdict(
   status: ModuleStatus,
   outcome: CheckEvidence['outcome'],
+  promotable = true,
 ): Verdict | null {
   const passed = outcome === 'passed';
   if (status === 'connected') return passed ? 'agrees' : 'regression';
-  if (status === 'partial') return passed ? 'promote' : 'agrees';
+  if (status === 'partial') return passed && promotable ? 'promote' : 'agrees';
   return null;
 }
 

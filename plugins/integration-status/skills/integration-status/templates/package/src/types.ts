@@ -190,7 +190,8 @@ export interface CheckEvidence {
  * - `silent-fix`: an open ask's probe now passes.
  * - `claim-confirmed`: a claimed ask's probe passes; mark it fixed.
  * - `claim-not-met`: a claimed ask's probe still fails.
- * - `promote`: a partly connected module's smoke passes.
+ * - `promote`: a partly connected module's smoke passes and only check
+ *   items hold it back (no open or claimed ask, no other pending work).
  */
 export const VERDICTS = [
   'agrees',

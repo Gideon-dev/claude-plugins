@@ -5,7 +5,12 @@ import {
   test,
 } from '@playwright/test';
 import { ASKS } from '../src/data/asks';
-import { askVerdict, checkId, moduleVerdict } from '../src/evidence';
+import {
+  askVerdict,
+  checkId,
+  moduleVerdict,
+  onlyChecksHold,
+} from '../src/evidence';
 import { APPS } from '../src/report';
 import type {
   AppId,
@@ -30,6 +35,7 @@ import type {
  *   ask fixed     must pass; a failure is a regression
  *   module connected   must pass; a failure is a regression
  *   module partial     reported either way; a pass is the evidence to promote
+ *                      once no open or claimed ask or other work holds it
  *   module otherwise   skipped
  *
  * A check never edits the data. It records what happened (method, path and
@@ -285,7 +291,15 @@ export function smokeModule(
         target: { kind: 'module', app: appId, module: moduleId },
         meta,
         statusAtRun: entry.status,
-        verdictOf: (outcome) => moduleVerdict(entry.status, outcome),
+        verdictOf: (outcome) =>
+          moduleVerdict(
+            entry.status,
+            outcome,
+            onlyChecksHold(
+              entry,
+              (id) => ASKS.find((ask) => ask.id === id)?.status,
+            ),
+          ),
         title: entry.name,
       },
       (step, requests) => {

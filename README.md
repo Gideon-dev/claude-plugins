@@ -1,6 +1,6 @@
 # dev-plugins
 
-A Claude Code plugin marketplace. One plugin so far: **integration-status** (v2.0.0).
+A Claude Code plugin marketplace. One plugin so far: **integration-status** (v2.0.1).
 
 This README is the handbook: what the plugin is for, how to work with it day to day, every command, and what each part does and does not prove. The skill's own references go deeper and are linked where they matter.
 
@@ -302,7 +302,7 @@ The entry's status sets what is expected. Checks contain no "expect failure" log
 | Ask claimed | Run to find out | **Claim confirmed**: mark it fixed | **Claim not met**: the fix hasn't reached the test backend |
 | Ask fixed | Probe passes | Agrees | **Regression**: find which side broke; fix it or reopen the ask |
 | Module connected | Smoke passes | Agrees | **Regression** |
-| Module partly connected | Run to find out | **Ready to promote**: clear its `check` items, mark it connected | Agrees |
+| Module partly connected | Run to find out | **Ready to promote** when only `check` items hold it: clear them, mark it connected. Agrees while an open or claimed ask or other pending work still holds it | Agrees |
 
 *Regression*, *Fixed without notice* and *Claim not met* are **disagreements**: the data is wrong or something broke. *Claim confirmed* and *Ready to promote* are good news that still needs a status change. All five "call for a change".
 

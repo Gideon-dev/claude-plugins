@@ -7,6 +7,7 @@ import {
   checkId,
   isActionable,
   moduleVerdict,
+  onlyChecksHold,
   warningsOf,
 } from './evidence';
 import { VERDICT_INFO } from './labels';
@@ -243,7 +244,11 @@ export function toCheckReport(entry: CheckEvidence): CheckReport | null {
   return {
     ...entry,
     title: found.name,
-    verdict: moduleVerdict(found.status, entry.outcome),
+    verdict: moduleVerdict(
+      found.status,
+      entry.outcome,
+      onlyChecksHold(found, (id) => askOf(id)?.status),
+    ),
     warnings: warningsOf(entry, { module: found }),
   };
 }
