@@ -1,6 +1,6 @@
 # dev-plugins
 
-A Claude Code plugin marketplace. One plugin so far: **integration-status** (v2.2.0).
+A Claude Code plugin marketplace. One plugin so far: **integration-status-page** (v3.0.0).
 
 This README is the handbook: what the plugin is for, how to work with it day to day, every command, and what each part does and does not prove. The skill's own references go deeper and are linked where they matter.
 
@@ -28,17 +28,19 @@ This README is the handbook: what the plugin is for, how to work with it day to 
 
 ```
 claude plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
-claude plugin install integration-status@dev-plugins
+claude plugin install integration-status-page@dev-plugins
 ```
 
 **Or inside a Claude Code session** that supports the plugin menu (terminal `claude`, desktop app):
 
 ```
 /plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
-/plugin install integration-status@dev-plugins
+/plugin install integration-status-page@dev-plugins
 ```
 
 Then start a new session (in VS Code: Ctrl+Shift+P → "Developer: Reload Window").
+
+**Installed before 3.0.0?** The plugin was called `integration-status`. The marketplace maps the old name to the new one, so after `claude plugin marketplace update dev-plugins` your settings follow it. The skill is now `/integration-status-page:integration-status`. Nothing in your repos changes: the package, the page, `.claude/integration-status.json` and the `docs(integration-status)` commits keep their names.
 
 | Need to know | |
 |---|---|
@@ -84,7 +86,7 @@ Nothing is upgraded, scaffolded or added (including the smoke layer) unless you 
 
 ## Concepts
 
-All data lives in `packages/integration-status/src/data/`: one file per app (its modules), `asks.ts` (every ask) and, with the smoke layer, `evidence.ts` (recorded check results). Field rules: [`references/data-model.md`](plugins/integration-status/skills/integration-status/references/data-model.md).
+All data lives in `packages/integration-status/src/data/`: one file per app (its modules), `asks.ts` (every ask) and, with the smoke layer, `evidence.ts` (recorded check results). Field rules: [`references/data-model.md`](plugins/integration-status-page/skills/integration-status/references/data-model.md).
 
 ### Modules: one per screen
 
@@ -114,7 +116,7 @@ A `pending` item explains a partly connected module beyond its asks. Its owner i
 | `dependsOn` | Asks this one waits on (a deploy, another fix). Shown as "Depends on", and on the other ask as "Waiting on this" |
 | `history` | Dated events, newest first: logged, re-checked, claimed, reopened, and what each showed |
 
-How to word all of it, so engineers and non-technical staff can both act on it: [`references/writing.md`](plugins/integration-status/skills/integration-status/references/writing.md). Plain words, concrete facts, who acts and what's next; no word limits, no fog, never a test account's name or email.
+How to word all of it, so engineers and non-technical staff can both act on it: [`references/writing.md`](plugins/integration-status-page/skills/integration-status/references/writing.md). Plain words, concrete facts, who acts and what's next; no word limits, no fog, never a test account's name or email.
 
 | Ask status | Means | Who acts |
 |---|---|---|
@@ -279,7 +281,7 @@ Claude reads the data files (not the doc) and answers per app: counts by status,
 
 ## The smoke layer
 
-Playwright checks in `packages/integration-status/smoke/` that test what the data claims and record what happened. The core package never imports Playwright; it only reads the evidence. Full guide: [`references/smoke.md`](plugins/integration-status/skills/integration-status/references/smoke.md).
+Playwright checks in `packages/integration-status/smoke/` that test what the data claims and record what happened. The core package never imports Playwright; it only reads the evidence. Full guide: [`references/smoke.md`](plugins/integration-status-page/skills/integration-status/references/smoke.md).
 
 ### Probes and smokes
 
@@ -439,7 +441,7 @@ Ship with the plugin; Node, no dependencies. They are on in a repo when `package
 - `apps/*/src/app/api/` (BFF routes)
 - or adds an import of `@repo/api-client` (the SDK package) in an app
 
-If yours differs, add `.claude/integration-status.json` at the repo root, as [`references/hook-config.md`](plugins/integration-status/skills/integration-status/references/hook-config.md) explains. Without it the hook will not recognise your wiring commits.
+If yours differs, add `.claude/integration-status.json` at the repo root, as [`references/hook-config.md`](plugins/integration-status-page/skills/integration-status/references/hook-config.md) explains. Without it the hook will not recognise your wiring commits.
 
 **Stale-run reminder (opt-in, per developer):** `{ "staleAfterHours": 20 }` in `.claude/integration-status.local.json` (gitignore it). When the last smoke run is older, SessionStart asks Claude to run the suite in the background.
 
@@ -458,7 +460,7 @@ To upgrade, ask Claude: **"upgrade integration status to v2"**. It merges the ch
 | 3. Smoke (opt-in) | Probes, smokes, evidence, Checks tab | `@playwright/test` |
 | 4. Schedule (opt-in, per machine) | Nightly run | None; nothing committed |
 
-Before enforcing the rules, stage 1 runs `pnpm status:doc --problems` and goes through every status that has fallen behind with you, correcting the data in that commit. Existing data files need no other change, and `#module-<id>` / `#ask-<id>` links keep working. Guide: [`references/upgrade-v2.md`](plugins/integration-status/skills/integration-status/references/upgrade-v2.md).
+Before enforcing the rules, stage 1 runs `pnpm status:doc --problems` and goes through every status that has fallen behind with you, correcting the data in that commit. Existing data files need no other change, and `#module-<id>` / `#ask-<id>` links keep working. Guide: [`references/upgrade-v2.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v2.md).
 
 **Rolling back:** revert the stage's commit. For stage 3 also run `pnpm status:schedule --remove` first, then delete the gitignored files left in `smoke/` (`.env`, `.auth/`, `.last-run.*`, `.results/`).
 
@@ -502,7 +504,7 @@ Run `pnpm install`. For module smokes, also `pnpm --filter <scope>/integration-s
 
 ### The Stop hook never fires, or fires on the wrong commits
 
-Your wiring lives somewhere other than the defaults, or your SDK package isn't `@repo/api-client`. Set `wiringPaths`, `apiClientImport` and `dataDir` in `.claude/integration-status.json` ([hook-config.md](plugins/integration-status/skills/integration-status/references/hook-config.md)). Set `"enabled": false` there to turn the hooks off for a repo.
+Your wiring lives somewhere other than the defaults, or your SDK package isn't `@repo/api-client`. Set `wiringPaths`, `apiClientImport` and `dataDir` in `.claude/integration-status.json` ([hook-config.md](plugins/integration-status-page/skills/integration-status/references/hook-config.md)). Set `"enabled": false` there to turn the hooks off for a repo.
 
 ### `status:doc` errors on `.ts` imports
 
@@ -526,7 +528,7 @@ Because a result can be wrong for the wrong reason (a 401, a timeout, a weak che
 
 ```
 .claude-plugin/marketplace.json  the marketplace (name, plugin list, version)
-plugins/integration-status/
+plugins/integration-status-page/
   .claude-plugin/plugin.json     name, version
   hooks/                         SessionStart + Stop hooks
   skills/integration-status/
@@ -566,10 +568,10 @@ docs/api-integration-status.md   generated
 
 ### The personal skill
 
-A copy of the skill can live at `~/.claude/skills/integration-status/` (no hooks). When the plugin is installed too, both show up; the plugin's is `integration-status:integration-status`. After editing the skill here, copy it over again:
+A copy of the skill can live at `~/.claude/skills/integration-status/` (no hooks). When the plugin is installed too, both show up; the plugin's is `integration-status-page:integration-status`. After editing the skill here, copy it over again:
 
 ```
-cp -r plugins/integration-status/skills/integration-status ~/.claude/skills/
+cp -r plugins/integration-status-page/skills/integration-status ~/.claude/skills/
 ```
 
 ---
@@ -584,7 +586,7 @@ The installed plugin is a copy in `~/.claude/plugins/cache/`, not your clone, so
 git clone git@github.com:Gideon-dev/claude-plugins.git
 claude plugin marketplace remove dev-plugins
 claude plugin marketplace add ./claude-plugins
-claude plugin install integration-status@dev-plugins
+claude plugin install integration-status-page@dev-plugins
 ```
 
 After each edit run `claude plugin marketplace update dev-plugins` and reload VS Code (or start a new session). Switch back to the GitHub marketplace the same way when you are done.
@@ -592,9 +594,11 @@ After each edit run `claude plugin marketplace update dev-plugins` and reload VS
 **Share a change.**
 
 1. Work on a branch and open a pull request; `main` is what everyone installs from.
-2. Bump `version` in both `plugins/integration-status/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (patch for fixes, minor for new behaviour, major for breaking changes to the data model or hook config).
-3. Use Conventional Commits: `feat(integration-status): …`, `fix(integration-status): …`, `docs: …`.
+2. Bump `version` in both `plugins/integration-status-page/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (patch for fixes, minor for new behaviour, major for breaking changes to the data model or hook config).
+3. Use Conventional Commits: `feat(integration-status-page): …`, `fix(integration-status-page): …`, `docs: …`.
 4. Test against a throwaway monorepo before merging: scaffold it, run `pnpm status:doc --check`, the type check, the page, and the hooks (see `references/hook-config.md`, "How it decides"). A wrong check in the Stop hook blocks everyone's sessions.
-5. After the merge, everyone runs `claude plugin marketplace update dev-plugins`.
+5. After the merge, everyone runs `claude plugin marketplace update dev-plugins`, then `claude plugin update integration-status-page@dev-plugins` (or `/plugin` → Installed → Update now), and starts a new session. To skip this, turn on auto-update for `dev-plugins` under `/plugin` → Marketplaces.
+
+**Every release bumps the version.** Claude Code installs the version in `plugin.json`, not the latest commit: commits merged to `main` without a bump never reach anyone. Bump `plugin.json` and the marketplace entry to the same number in the release commit.
 
 If you also keep the personal skill copy in `~/.claude/skills/integration-status/`, re-copy it after pulling, or delete it and use the plugin only.

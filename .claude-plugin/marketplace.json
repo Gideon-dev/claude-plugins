@@ -6,12 +6,15 @@
   "metadata": {
     "description": "Personal Claude Code plugins for monorepo frontend work."
   },
+  "renames": {
+    "integration-status": "integration-status-page"
+  },
   "plugins": [
     {
-      "name": "integration-status",
-      "source": "./plugins/integration-status",
+      "name": "integration-status-page",
+      "source": "./plugins/integration-status-page",
       "description": "Track every app module and every backend ask in a typed package, render a doc and a flag-gated page from it, stop statuses falling behind, and optionally test each claim with Playwright checks whose evidence shows beside it.",
-      "version": "2.2.0"
+      "version": "3.0.0"
     }
   ]
 }
