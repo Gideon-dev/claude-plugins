@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import { parseRun } from '__SCOPE__/integration-status/evidence';
 import { getAppReport } from '__SCOPE__/integration-status/report';
 import type { CheckEvidence } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusPage } from '__SCOPE__/ui/components/integration-status-page';
+import { IntegrationStatusPage } from '__UI_IMPORT__/integration-status-page';
 
 export const metadata: Metadata = {
   title: 'Integration status',

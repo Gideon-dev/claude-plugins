@@ -38,7 +38,8 @@ Commit: `feat(integration-status): upgrade the data model to v2`.
 
 ## Stage 2: the page
 
-- Copy the new components into the UI package: `integration-status-evidence`, `-module-detail`, `-module-grid`, `-view-switch`, `-check-list`, `-key`. Merge the template into the repo's `-page`, `-ask-card`, `-module-list`, `-badges` (keep any styling the repo changed).
+- Copy the new components into the UI package: `integration-status-evidence`, `-module-detail`, `-module-grid`, `-view-switch`, `-check-list`, `-key`. Merge the template into the repo's `-page`, `-ask-card`, `-module-list`, `-badges` (keep any styling the repo changed). Fill `__UI_IMPORT__` and `__PRIMITIVES_IMPORT__` for the repo's layout (see the placeholders in [scaffold.md](scaffold.md)) rather than editing imports by hand.
+- From version 4 the page components are plugin files, and an update replaces them. A repo that built its own page and will move to version 4 does better to take the template's components whole now, put them where the import placeholders say, and remove its own once the apps use them; what it customised becomes a change to the plugin's template.
 - Each app's `integration-status/page.tsx`: pass `today` and the last run, as the template does. Keep the repo's own gate if it differs.
 - Add `"page"` to `layers`.
 

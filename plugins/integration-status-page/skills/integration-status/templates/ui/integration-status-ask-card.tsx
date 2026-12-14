@@ -3,15 +3,15 @@
 import * as React from 'react';
 
 import { cn } from '__SCOPE__/ui/lib/utils';
-import { Button } from '__SCOPE__/ui/components/button';
+import { Button } from '__PRIMITIVES_IMPORT__/button';
 import { Check, Copy, Minus, Square, X } from 'lucide-react';
-import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
+import { IntegrationStatusText } from '__UI_IMPORT__/integration-status-text';
 import type {
   AskLink,
   Criterion,
   ReportAsk,
 } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
+import { IntegrationStatusEvidence } from '__UI_IMPORT__/integration-status-evidence';
 import {
   APP_NAMES,
   ASK_STATUS_INFO,
@@ -21,7 +21,7 @@ import {
   IntegrationAskBadges,
   IntegrationVerificationBadge,
   IntegrationWaitingChips,
-} from '__SCOPE__/ui/components/integration-status-badges';
+} from '__UI_IMPORT__/integration-status-badges';
 
 /**
  * The ask as plain text, ready to paste into a chat or a ticket. When a

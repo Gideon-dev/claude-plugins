@@ -9,8 +9,8 @@ import {
   isActionable,
   isDisagreement,
 } from '__SCOPE__/integration-status/evidence';
-import { IntegrationVerdictBadge } from '__SCOPE__/ui/components/integration-status-badges';
-import { IntegrationStatusToolButton } from '__SCOPE__/ui/components/integration-status-tool-button';
+import { IntegrationVerdictBadge } from '__UI_IMPORT__/integration-status-badges';
+import { IntegrationStatusToolButton } from '__UI_IMPORT__/integration-status-tool-button';
 import {
   Sheet,
   SheetContent,
@@ -18,7 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '__SCOPE__/ui/components/sheet';
+} from '__PRIMITIVES_IMPORT__/sheet';
 
 type Group = 'broke' | 'update' | 'expected';
 

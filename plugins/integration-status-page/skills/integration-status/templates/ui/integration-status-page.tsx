@@ -4,26 +4,26 @@ import * as React from 'react';
 
 import { SearchIcon } from 'lucide-react';
 import { cn } from '__SCOPE__/ui/lib/utils';
-import { Input } from '__SCOPE__/ui/components/input';
-import { IntegrationStatusAskCard } from '__SCOPE__/ui/components/integration-status-ask-card';
-import { IntegrationStatusCheckList } from '__SCOPE__/ui/components/integration-status-check-list';
-import { IntegrationStatusCoverage } from '__SCOPE__/ui/components/integration-status-coverage';
-import { IntegrationStatusKey } from '__SCOPE__/ui/components/integration-status-key';
-import { IntegrationStatusLogs } from '__SCOPE__/ui/components/integration-status-logs';
-import { IntegrationStatusModuleGrid } from '__SCOPE__/ui/components/integration-status-module-grid';
-import { IntegrationStatusModuleList } from '__SCOPE__/ui/components/integration-status-module-list';
-import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
+import { Input } from '__PRIMITIVES_IMPORT__/input';
+import { IntegrationStatusAskCard } from '__UI_IMPORT__/integration-status-ask-card';
+import { IntegrationStatusCheckList } from '__UI_IMPORT__/integration-status-check-list';
+import { IntegrationStatusCoverage } from '__UI_IMPORT__/integration-status-coverage';
+import { IntegrationStatusKey } from '__UI_IMPORT__/integration-status-key';
+import { IntegrationStatusLogs } from '__UI_IMPORT__/integration-status-logs';
+import { IntegrationStatusModuleGrid } from '__UI_IMPORT__/integration-status-module-grid';
+import { IntegrationStatusModuleList } from '__UI_IMPORT__/integration-status-module-list';
+import { IntegrationStatusText } from '__UI_IMPORT__/integration-status-text';
 import {
   IntegrationStatusViewSwitch,
   type ModuleView,
   type StatusFilter,
-} from '__SCOPE__/ui/components/integration-status-view-switch';
+} from '__UI_IMPORT__/integration-status-view-switch';
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from '__SCOPE__/ui/components/tabs';
+} from '__PRIMITIVES_IMPORT__/tabs';
 import {
   isActionable,
   isDisagreement,

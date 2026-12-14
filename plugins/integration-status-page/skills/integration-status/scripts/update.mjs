@@ -3,11 +3,12 @@
  * Brings a repo's copies of the plugin's files up to this plugin version.
  *
  *   node <skill>/scripts/update.mjs [--repo <dir>] [--package <path>] [--ui <path>]
+ *        [--ui-import <specifier>] [--primitives-import <specifier>]
  *   node <skill>/scripts/update.mjs --apply
  *
  * Without --apply it writes nothing and prints the plan. For each plugin
  * file of the layers the repo has (integrationStatus.layers), the plugin's
- * version is filled in for the repo (__SCOPE__) and formatted with the
+ * version is filled in for the repo (__SCOPE__ and the import prefixes) and formatted with the
  * repo's own Prettier, then:
  *
  *   same        the repo's file already matches: nothing to write
@@ -39,7 +40,9 @@ import { dirname, join, resolve } from 'node:path';
 
 import {
   fingerprint,
+  importsFrom,
   installedEntries,
+  lockedImports,
   loadManifest,
   parseArgs,
   pluginVersion,
@@ -74,6 +77,7 @@ try {
   const layers = pkg.integrationStatus.layers ?? ['core'];
   const scope = scopeOf(pkg);
   const lock = readLock(repo, roots);
+  const imports = importsFrom(args, lock, scope);
   const stamps = lock?.files ?? {};
   const version = pluginVersion();
   const formatter = await repoFormatter(repo);
@@ -85,7 +89,7 @@ try {
   for (const entry of installedEntries(manifest, layers)) {
     const target = targetOf(entry, roots);
     const path = join(repo, target);
-    const next = await formatter.format(render(entry, scope), target);
+    const next = await formatter.format(render(entry, scope, imports), target);
     const current = existsSync(path) ? readFileSync(path, 'utf8') : null;
     const now = current === null ? null : fingerprint(current);
     const stamped = stamps[target];
@@ -110,7 +114,7 @@ try {
   }
 
   console.log(
-    `Plugin ${version}; the repo was stamped by ${pkg.integrationStatus.plugin ?? 'nothing yet'}. Layers: ${layers.join(', ')}. Scope: ${scope}. Formatter: ${formatter.name ?? 'none found'}.`,
+    `Plugin ${version}; the repo was stamped by ${pkg.integrationStatus.plugin ?? 'nothing yet'}. Layers: ${layers.join(', ')}. Scope: ${scope}. Imports: ${imports.ui}, primitives ${imports.primitives}. Formatter: ${formatter.name ?? 'none found'}.`,
   );
   for (const state of ['replace', 'add', 'edited', 'unstamped']) {
     for (const row of byState(state)) {
@@ -156,7 +160,7 @@ try {
       files[row.target] = row.stamped;
     }
   }
-  writeLock(repo, roots, files);
+  writeLock(repo, roots, files, lockedImports(imports, scope));
 
   if (toMerge.length) {
     console.log(

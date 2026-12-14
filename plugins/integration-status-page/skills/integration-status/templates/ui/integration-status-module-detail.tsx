@@ -1,11 +1,11 @@
-import { Button } from '__SCOPE__/ui/components/button';
+import { Button } from '__PRIMITIVES_IMPORT__/button';
 import { WAITING_INFO } from '__SCOPE__/integration-status/labels';
 import type {
   ReportAsk,
   ReportModule,
 } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
-import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
+import { IntegrationStatusText } from '__UI_IMPORT__/integration-status-text';
+import { IntegrationStatusEvidence } from '__UI_IMPORT__/integration-status-evidence';
 
 const LABEL =
   'text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase';

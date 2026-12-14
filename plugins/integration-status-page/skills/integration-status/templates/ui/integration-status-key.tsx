@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { NotebookTextIcon } from 'lucide-react';
-import { IntegrationStatusToolButton } from '__SCOPE__/ui/components/integration-status-tool-button';
+import { IntegrationStatusToolButton } from '__UI_IMPORT__/integration-status-tool-button';
 import {
   Sheet,
   SheetContent,
@@ -9,7 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from '__SCOPE__/ui/components/sheet';
+} from '__PRIMITIVES_IMPORT__/sheet';
 import {
   ASK_KINDS,
   ASK_PRIORITIES,
@@ -40,7 +40,7 @@ import {
   IntegrationTestBadge,
   IntegrationVerdictBadge,
   IntegrationWaitingChip,
-} from '__SCOPE__/ui/components/integration-status-badges';
+} from '__UI_IMPORT__/integration-status-badges';
 
 interface KeyRow {
   id: string;

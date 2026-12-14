@@ -6,12 +6,12 @@ import type {
   ReportAsk,
   ReportModule,
 } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusModuleDetail } from '__SCOPE__/ui/components/integration-status-module-detail';
+import { IntegrationStatusModuleDetail } from '__UI_IMPORT__/integration-status-module-detail';
 import {
   IntegrationStatusBadge,
   IntegrationVerificationBadge,
   IntegrationWaitingChips,
-} from '__SCOPE__/ui/components/integration-status-badges';
+} from '__UI_IMPORT__/integration-status-badges';
 
 interface IntegrationStatusModuleGridProps {
   modules: ReadonlyArray<ReportModule>;

@@ -11,6 +11,8 @@ Templates are in `../templates/` (relative to this file). Copy them, fill the pl
 | Placeholder | Example | Where |
 |---|---|---|
 | `__SCOPE__` | `@repo` | every template |
+| `__UI_IMPORT__` | `@repo/ui/components` (or `@repo/ui/components/shared`) | `ui/*.tsx`, route: where the page components import each other from |
+| `__PRIMITIVES_IMPORT__` | `@repo/ui/components` (or `@repo/ui/components/ui`) | `ui/*.tsx`: where the shadcn primitives (accordion, button, input, sheet, tabs) are imported from |
 | `__TSCONFIG__` | `@repo/typescript-config/internal-package.json` | `package/tsconfig.json` |
 | `__TYPESCRIPT_VERSION__` | the version the other packages pin | `package/package.json` |
 | `__APP_ID__` | `learner` | `data/apps.ts`, data file, route (repeat the entry per app) |
@@ -54,7 +56,7 @@ Copy `templates/package/` there. Then:
 
 ## 3. The page (when there is a UI package)
 
-- Copy `templates/ui/*.tsx` into `packages/ui/src/components/`, replacing `__SCOPE__`. The page needs `lucide-react` in the UI package. Make sure the UI package's `package.json` exports resolve `@scope/ui/components/<name>`, and add `"__SCOPE__/integration-status": "workspace:*"` to its dependencies.
+- Copy `templates/ui/*.tsx` into the UI package's components folder (`packages/ui/src/components/` by default; a repo that keeps compositions in a subfolder such as `shared/` uses that), replacing `__SCOPE__`, `__UI_IMPORT__` (the import path of that folder) and `__PRIMITIVES_IMPORT__` (the import path of the shadcn primitives; often `…/components/ui` when they are vendored in a subfolder). Never edit the copied files to change an import: a different layout is what these placeholders are for. The page needs `lucide-react` in the UI package. Make sure the UI package's `package.json` exports resolve `@scope/ui/components/<name>`, and add `"__SCOPE__/integration-status": "workspace:*"` to its dependencies.
 - The components use the tokens `success`, `warning`, `primary`, `destructive`, `muted`. If the theme has no `--success`/`--warning` (shadcn default does not), add them to the shared theme with values each app can override; never hard-code colours.
 - For each app: copy `templates/app-route/page.tsx` to `apps/<app>/src/app/integration-status/page.tsx` (adjust if the app's routes live elsewhere), set the app id, add `__SCOPE__/integration-status` to the app's dependencies and to `transpilePackages` in `next.config`, and add `INTEGRATION_STATUS_PAGE=` to the app's `.env.example` with a comment ("on" shows /integration-status).
 - If the Next.js version has no `connection()` in `next/server`, use `export const dynamic = 'force-dynamic'` instead.
@@ -70,7 +72,7 @@ Copy `templates/package/` there. Then:
 
 - `pnpm status:doc` then `pnpm status:doc --check` (exit 0), `pnpm lint`, `pnpm check-types` (or the repo's equivalents).
 - Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404. Try the list and the grid, a status tab, the "waiting on" filter, and the two header icons: the logs panel (smoke layer) and the "How to read this page" panel.
-- **Stamp the repo.** Format the copied files with the repo's formatter first (the commit hook would change them after the stamp otherwise), then run `node <skill dir>/scripts/stamp.mjs` from the repo root (`--package` / `--ui` if the package or the page components live elsewhere). It writes `packages/integration-status/integration-status.lock.json` (each plugin file, fingerprinted) and sets `integrationStatus.plugin` to this plugin's version. Commit the lock with the package. After the commit, `stamp.mjs --check` must show every file `unchanged`.
+- **Stamp the repo.** Format the copied files with the repo's formatter first (the commit hook would change them after the stamp otherwise), then run `node <skill dir>/scripts/stamp.mjs` from the repo root (`--package` / `--ui` if the package or the page components live elsewhere, and `--ui-import` / `--primitives-import` with the values used for the two import placeholders when they are not `<scope>/ui/components`; the lock remembers them, so updates fill them the same way). It writes `packages/integration-status/integration-status.lock.json` (each plugin file, fingerprinted) and sets `integrationStatus.plugin` to this plugin's version. Commit the lock with the package. After the commit, `stamp.mjs --check` must show every file `unchanged`.
 - Commit as the repo's rules say (for example `feat(integration-status): add the integration status package and page`), asking first if required.
 
 ## 6. The smoke layer (optional: ask first)

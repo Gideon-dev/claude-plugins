@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { cn } from '__SCOPE__/ui/lib/utils';
-import { Button } from '__SCOPE__/ui/components/button';
+import { Button } from '__PRIMITIVES_IMPORT__/button';
 
 /**
  * An icon button in the integration status page header (logs, the label

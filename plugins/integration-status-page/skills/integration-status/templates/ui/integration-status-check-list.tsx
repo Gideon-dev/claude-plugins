@@ -2,10 +2,10 @@
 
 import * as React from 'react';
 
-import { Button } from '__SCOPE__/ui/components/button';
+import { Button } from '__PRIMITIVES_IMPORT__/button';
 import type { AppReport, CheckReport } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusEvidence } from '__SCOPE__/ui/components/integration-status-evidence';
-import { IntegrationVerificationBadge } from '__SCOPE__/ui/components/integration-status-badges';
+import { IntegrationStatusEvidence } from '__UI_IMPORT__/integration-status-evidence';
+import { IntegrationVerificationBadge } from '__UI_IMPORT__/integration-status-badges';
 import {
   isActionable,
   isDisagreement,

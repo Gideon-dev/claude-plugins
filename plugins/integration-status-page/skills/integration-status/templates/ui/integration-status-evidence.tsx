@@ -2,8 +2,8 @@ import { cn } from '__SCOPE__/ui/lib/utils';
 import { Check, Minus, X } from 'lucide-react';
 import { VERDICT_INFO } from '__SCOPE__/integration-status/labels';
 import type { CheckReport, CheckStep } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusText } from '__SCOPE__/ui/components/integration-status-text';
-import { IntegrationStrengthBadge } from '__SCOPE__/ui/components/integration-status-badges';
+import { IntegrationStatusText } from '__UI_IMPORT__/integration-status-text';
+import { IntegrationStrengthBadge } from '__UI_IMPORT__/integration-status-badges';
 import {
   STALE_AFTER_DAYS,
   daysBetween,

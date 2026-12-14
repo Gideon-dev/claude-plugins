@@ -4,18 +4,18 @@ import type {
   ReportAsk,
   ReportModule,
 } from '__SCOPE__/integration-status/types';
-import { IntegrationStatusModuleDetail } from '__SCOPE__/ui/components/integration-status-module-detail';
+import { IntegrationStatusModuleDetail } from '__UI_IMPORT__/integration-status-module-detail';
 import {
   IntegrationStatusBadge,
   IntegrationVerificationBadge,
   IntegrationWaitingChips,
-} from '__SCOPE__/ui/components/integration-status-badges';
+} from '__UI_IMPORT__/integration-status-badges';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-} from '__SCOPE__/ui/components/accordion';
+} from '__PRIMITIVES_IMPORT__/accordion';
 
 const LABEL =
   'text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase';

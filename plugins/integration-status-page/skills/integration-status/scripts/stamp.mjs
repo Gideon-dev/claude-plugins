@@ -3,6 +3,7 @@
  * Stamps a repo with the plugin version and a lock of the plugin's files.
  *
  *   node <skill>/scripts/stamp.mjs [--repo <dir>] [--package <path>] [--ui <path>]
+ *        [--ui-import <specifier>] [--primitives-import <specifier>]
  *   node <skill>/scripts/stamp.mjs --check
  *
  * Writes <package>/integration-status.lock.json (each plugin file the repo
@@ -17,19 +18,24 @@
  *
  * --package defaults to packages/integration-status, --ui (where the page
  * components live) to packages/ui/src/components; once stamped, the lock
- * remembers both.
+ * remembers both. --ui-import (how the page components import each other)
+ * and --primitives-import (where button, input, tabs… are imported from)
+ * both default to <scope>/ui/components; the lock keeps them when set.
  */
 import { resolve } from 'node:path';
 
 import {
   fingerprintFile,
+  importsFrom,
   installedEntries,
+  lockedImports,
   loadManifest,
   parseArgs,
   pluginVersion,
   readLock,
   readPackageJson,
   rootsFrom,
+  scopeOf,
   stampVersion,
   targetOf,
   writeLock,
@@ -75,7 +81,8 @@ try {
   const files = Object.fromEntries(
     rows.filter((row) => row.now !== null).map((row) => [row.target, row.now]),
   );
-  writeLock(repo, roots, files);
+  const scope = scopeOf(pkg);
+  writeLock(repo, roots, files, lockedImports(importsFrom(args, lock, scope), scope));
   stampVersion(repo, roots, version);
   console.log(
     `Stamped ${Object.keys(files).length} plugin files with plugin ${version} (layers: ${layers.join(', ')}).`,

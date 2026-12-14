@@ -110,7 +110,7 @@ export function readLock(repo, roots) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
 }
 
-export function writeLock(repo, roots, files) {
+export function writeLock(repo, roots, files, imports) {
   const sorted = Object.fromEntries(
     Object.entries(files).sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -118,6 +118,7 @@ export function writeLock(repo, roots, files) {
     $comment:
       'Written by the integration-status-page plugin. Each plugin file the repo holds, with a fingerprint of its content when the plugin last stamped it. An update replaces a file only while its fingerprint still matches. Do not edit by hand.',
     roots,
+    ...(imports ? { imports } : {}),
     files: sorted,
   };
   writeFileSync(lockPath(repo, roots), `${JSON.stringify(lock, null, 2)}\n`);
@@ -167,11 +168,14 @@ export function scopeOf(pkg) {
 
 /**
  * A plugin file filled in for this repo. Plugin files hold no placeholder
- * but __SCOPE__; any other one left means the template is wrong.
+ * but __SCOPE__ and the two import prefixes; any other one left means the
+ * template is wrong.
  */
-export function render(entry, scope) {
+export function render(entry, scope, imports = defaultImports(scope)) {
   const text = readFileSync(join(TEMPLATES, entry.template), 'utf8')
     .replace(/\r\n/g, '\n')
+    .replaceAll('__UI_IMPORT__', imports.ui)
+    .replaceAll('__PRIMITIVES_IMPORT__', imports.primitives)
     .replaceAll('__SCOPE__', scope);
   const left = /__[A-Z][A-Z_]*__/.exec(text);
   if (left) {
@@ -235,6 +239,35 @@ export function parseArgs(argv) {
     }
   }
   return args;
+}
+
+/**
+ * Where the page components import each other from (`ui`) and the shadcn
+ * primitives (`primitives`: button, input, tabs…). Both default to
+ * `<scope>/ui/components`, a flat components folder.
+ */
+export function defaultImports(scope) {
+  return { ui: `${scope}/ui/components`, primitives: `${scope}/ui/components` };
+}
+
+/** Import prefixes from the flags, else the lock, else the defaults. */
+export function importsFrom(args, lock, scope) {
+  return {
+    ...defaultImports(scope),
+    ...(lock?.imports ?? {}),
+    ...(typeof args['ui-import'] === 'string' ? { ui: args['ui-import'] } : {}),
+    ...(typeof args['primitives-import'] === 'string'
+      ? { primitives: args['primitives-import'] }
+      : {}),
+  };
+}
+
+/** The prefixes to keep in the lock: only when they are not the defaults. */
+export function lockedImports(imports, scope) {
+  const base = defaultImports(scope);
+  return imports.ui === base.ui && imports.primitives === base.primitives
+    ? undefined
+    : imports;
 }
 
 /** Roots from the flags, else the lock, else the defaults. */
