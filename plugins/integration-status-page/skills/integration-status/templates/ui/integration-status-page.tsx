@@ -362,11 +362,13 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
         <h2 id="summary-heading" className="sr-only">
           Summary
         </h2>
-        <div
-          role="img"
-          aria-label={MODULE_STATUSES.map(
+        <p className="sr-only">
+          {MODULE_STATUSES.map(
             (key) => `${counts[key]} ${STATUS_LABELS[key]}`,
           ).join(', ')}
+        </p>
+        <div
+          aria-hidden="true"
           className="flex h-2.5 overflow-hidden rounded-full bg-muted"
         >
           {MODULE_STATUSES.map((key) =>
@@ -507,12 +509,12 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
             waitingCounts={waitingCounts}
           />
           {shownModules.length === 0 ? (
-            <p role="status" className={EMPTY}>
+            <output className={`block ${EMPTY}`}>
               No modules match.{' '}
               {filtered || query
                 ? 'Clear the search or the filters.'
                 : null}
-            </p>
+            </output>
           ) : view === 'grid' ? (
             <IntegrationStatusModuleGrid
               modules={shownModules}
@@ -537,10 +539,9 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
         </TabsContent>
 
         <TabsContent value="asks" className="flex flex-col gap-4">
-          <div
-            role="group"
+          <fieldset
             aria-label="Filter by priority"
-            className="flex flex-wrap gap-2"
+            className="m-0 min-w-0 border-0 p-0 flex flex-wrap gap-2"
           >
             <button
               type="button"
@@ -564,7 +565,7 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
                 </button>
               ) : null;
             })}
-          </div>
+          </fieldset>
           {openAsks.length ? (
             openAsks.map((ask) => (
               <IntegrationStatusAskCard
@@ -576,9 +577,9 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
               />
             ))
           ) : (
-            <p role="status" className={EMPTY}>
+            <output className={`block ${EMPTY}`}>
               No open asks match.
-            </p>
+            </output>
           )}
         </TabsContent>
 
@@ -594,9 +595,9 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
               />
             ))
           ) : (
-            <p role="status" className={EMPTY}>
+            <output className={`block ${EMPTY}`}>
               Nothing fixed yet.
-            </p>
+            </output>
           )}
         </TabsContent>
 

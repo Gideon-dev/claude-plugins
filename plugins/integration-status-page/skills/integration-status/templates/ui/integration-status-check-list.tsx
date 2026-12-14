@@ -87,10 +87,9 @@ function IntegrationStatusCheckList({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        role="group"
+      <fieldset
         aria-label="Filter checks"
-        className="flex flex-wrap gap-2"
+        className="m-0 min-w-0 border-0 p-0 flex flex-wrap gap-2"
       >
         <button
           type="button"
@@ -124,7 +123,7 @@ function IntegrationStatusCheckList({
         >
           As expected ({count('agrees')})
         </button>
-      </div>
+      </fieldset>
 
       {shown.length ? (
         shown.map((check) => (
@@ -166,12 +165,11 @@ function IntegrationStatusCheckList({
           </article>
         ))
       ) : (
-        <p
-          role="status"
-          className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground"
+        <output
+          className="block rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground"
         >
           No checks match.
-        </p>
+        </output>
       )}
 
       {missing ? (

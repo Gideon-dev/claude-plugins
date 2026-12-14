@@ -85,11 +85,11 @@ function IntegrationStatusCoverage({
         The {coverage.total} are this app’s wired screens and its backend asks.
         Each sits in one group below, by what its last test found.
       </span>
+      <span className="sr-only">
+        {groups.map((group) => `${group.count} ${group.label}`).join(', ')}
+      </span>
       <span
-        role="img"
-        aria-label={groups
-          .map((group) => `${group.count} ${group.label}`)
-          .join(', ')}
+        aria-hidden="true"
         className="flex h-2 overflow-hidden rounded-full bg-muted"
       >
         {groups.map((group) =>

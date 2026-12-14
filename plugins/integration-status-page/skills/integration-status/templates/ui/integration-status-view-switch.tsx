@@ -59,10 +59,9 @@ function IntegrationStatusViewSwitch({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div
-          role="group"
+        <fieldset
           aria-label="Filter by status"
-          className="flex flex-wrap gap-2"
+          className="m-0 min-w-0 border-0 p-0 flex flex-wrap gap-2"
         >
           <button
             type="button"
@@ -96,11 +95,10 @@ function IntegrationStatusViewSwitch({
               Broke or changed ({disagrees})
             </button>
           ) : null}
-        </div>
-        <div
-          role="group"
+        </fieldset>
+        <fieldset
           aria-label="View"
-          className="flex shrink-0 gap-0.5 self-start rounded-lg bg-muted p-0.5"
+          className="m-0 min-w-0 border-0 p-0 flex shrink-0 gap-0.5 self-start rounded-lg bg-muted p-0.5"
         >
           <button
             type="button"
@@ -120,12 +118,11 @@ function IntegrationStatusViewSwitch({
             <LayoutGrid aria-hidden="true" className="size-3.5" />
             Grid
           </button>
-        </div>
+        </fieldset>
       </div>
-      <div
-        role="group"
+      <fieldset
         aria-label="Filter by who it is waiting on"
-        className="flex flex-wrap items-center gap-2"
+        className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-2"
       >
         <span className="text-xs font-semibold text-muted-foreground">
           Waiting on
@@ -144,7 +141,7 @@ function IntegrationStatusViewSwitch({
             </button>
           ) : null,
         )}
-      </div>
+      </fieldset>
     </div>
   );
 }
