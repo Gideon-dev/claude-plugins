@@ -136,6 +136,8 @@ export interface Ask {
   details?: ReadonlyArray<string>;
   /** How it was answered or fixed, once it was. */
   answer?: string;
+  /** Where the history lives outside this data: a ticket id or a doc path. */
+  refs?: ReadonlyArray<string>;
   /** Apps it affects that no module lists (derived from modules otherwise). */
   apps?: ReadonlyArray<AppId>;
 }

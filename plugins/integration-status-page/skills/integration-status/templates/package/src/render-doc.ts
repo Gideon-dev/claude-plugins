@@ -178,6 +178,7 @@ function renderAsk(
       ? [`**${ASK_STATUS_INFO.claimed.label.toLowerCase()}** ${ask.claimed ?? ''}`.trim()]
       : []),
     ...(apps.length ? [`affects ${apps.join(', ')}`] : []),
+    ...(ask.refs?.length ? [`see ${ask.refs.join(', ')}`] : []),
     `waiting on ${waitingOnAsk(ask)
       .map((who) => WAITING_LABELS[who])
       .join(', ')}`,
@@ -322,7 +323,7 @@ export function renderDoc(): string {
     `| --- | ${MODULE_STATUSES.map(() => '---').join(' | ')} |${smoke ? ' --- |' : ''}`,
     ...APP_IDS.map((id) => {
       const counts = countStatuses(APPS[id]);
-      return `| [${APPS[id].name}](#${APPS[id].name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}) | ${MODULE_STATUSES.map((status) => counts[status]).join(' | ')} |${smoke ? ` ${verifiedCount(id)} |` : ''}`;
+      return `| [${APPS[id].name}](#${APPS[id].name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-').replaceAll(/^-|-$/g, '')}) | ${MODULE_STATUSES.map((status) => counts[status]).join(' | ')} |${smoke ? ` ${verifiedCount(id)} |` : ''}`;
     }),
     '',
     ...renderDisagreements(checkList),

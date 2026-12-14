@@ -13,11 +13,12 @@ In `packages/integration-status`:
 | File | Change |
 |---|---|
 | `package.json` | Add `"integrationStatus": { "schema": 2, "layers": ["core"] }` and the export `"./evidence": "./src/evidence.ts"` |
-| `src/types.ts` | Add `partial` to `MODULE_STATUSES` (after `connected`) if missing. Add `WAITING_ON`, `PendingItem`, `Module.pending`. Add `ASK_STATUSES` with `claimed`; `Ask.claimed`, `Ask.answer`. Add the evidence types (`Strength` … `RunChange`), `ReportModule`, and the new `AppReport` / `ReportAsk` fields. Keep the repo's `APP_IDS` |
-| `src/labels.ts` | Replace the label maps with the `*_INFO` records (`label`, `meaning`, `owner`, `next`), `explain`, `KEY_GROUPS`. Keep the repo's `APP_NAMES` and any wording it changed. `STATUS_LABELS`, `STATUS_DESCRIPTIONS`, `KIND_LABELS` and `PRIORITY_LABELS` stay exported, now derived |
+| `src/types.ts` | Add `partial` to `MODULE_STATUSES` (after `connected`) if missing. Add `WAITING_ON`, `PendingItem`, `Module.pending`. Add `ASK_STATUSES` with `claimed`; `Ask.claimed`, `Ask.answer`. Add the evidence types (`Strength` … `RunChange`), `ReportModule`, and the new `AppReport` / `ReportAsk` fields. `APP_IDS` now comes from `src/data/apps.ts` (below). Keep any field the repo added (for example `refs`) |
+| `src/data/apps.ts` | New, the repo's own: `APP_IDS`, `APP_NAMES`, `APPS` and `UPDATED`, moved out of `types.ts`, `labels.ts` and `report.ts` (the template's `apps.ts` shows the shape). The other files import them from here |
+| `src/labels.ts` | Replace the label maps with the `*_INFO` records (`label`, `meaning`, `owner`, `next`), `explain`, `KEY_GROUPS`. `APP_NAMES` is re-exported from `src/data/apps.ts`. Keep any wording the repo changed. `STATUS_LABELS`, `STATUS_DESCRIPTIONS`, `KIND_LABELS` and `PRIORITY_LABELS` stay exported, now derived |
 | `src/evidence.ts` | New, from the template |
 | `src/data/evidence.ts` | New, from the template (empty) |
-| `src/report.ts` | Take the template's functions (`problems`, `validate`, `waitingOnModule`, `waitingOnAsk`, `toCheckReport`, `allChecks`, `changesSince`, `getAppReport`, `countStatuses` with `partial`). Keep the repo's app imports, `APPS` and `UPDATED` |
+| `src/report.ts` | Take the template's functions (`problems`, `validate`, `waitingOnModule`, `waitingOnAsk`, `toCheckReport`, `allChecks`, `changesSince`, `getAppReport`, `countStatuses` with `partial`). `APPS` and `UPDATED` are re-exported from `src/data/apps.ts` |
 | `src/render-doc.ts` | From the template (Waiting on column, claimed asks, Key section) |
 | `scripts/load-ts.mjs` | New. `scripts/write-doc.mjs` from the template (`--problems`, `--notices`) |
 
@@ -25,7 +26,9 @@ If the repo already had its own names for these (for example `partly-connected`)
 
 **The lag rules.** Before enforcing, run `pnpm status:doc --problems`. It lists every status that has fallen behind (a `partial` module nothing holds back, a `blocked` module with no open ask, a fixed ask with no date…). These are real: go through the list with the user and correct the data (promote, add the `pending` item that explains it, or link the ask). Do not silence a rule. When the list is empty, run `pnpm status:doc`.
 
-Existing data files need no other change: every new field is optional. `#module-<id>` and `#ask-<id>` anchors do not change.
+Every new field is optional, so most data needs no change. Two drifts do: a module `todo` list becomes `pending` items (`owner: 'frontend'` for code to write, `'check'` for something to confirm), and a claimed ask that keeps its date in `fixed` moves it to `claimed`. `#module-<id>` and `#ask-<id>` anchors do not change.
+
+**The report changes shape, and a repo's own page may read it.** `getAppReport` now returns open and claimed asks together in `asks` (there is no separate `claimed` list), adds `modules`, `problems` and the smoke fields, and a module has `pending` instead of `todo`. If the repo's UI is not the template's, run the type check across every package that imports the report and fix the readers in this commit: split `asks` by `status` where the page tabs them apart (memoise it if an effect depends on it), and show `pending` items where it showed `todo`. Stage 2 then brings the page up to the template.
 
 Update the repo's `CLAUDE.md` section from `templates/claude-md-section.md`.
 

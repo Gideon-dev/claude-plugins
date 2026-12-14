@@ -62,6 +62,7 @@ Shown as chips on the page and a column in the doc: `Backend` / `Product` for ea
 | `details` | Older asks only: sub-points too long for `what`. New asks put dated facts in `history` and the closing conditions in `accept`. |
 | `answer` | Once fixed or decided: what the answer was, in a sentence. Shown in the Fixed list. |
 | `apps` | Only for apps no linked module covers; apps are otherwise derived from modules. |
+| `refs` | Optional: where the history lives outside this data (a ticket id, a gap-doc item, a doc path). Shown in the doc beside the ask. |
 
 ### Good and bad
 
