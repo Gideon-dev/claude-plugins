@@ -1,6 +1,6 @@
 # dev-plugins
 
-A Claude Code plugin marketplace. One plugin so far: **integration-status-page** (v4.0.2).
+A Claude Code plugin marketplace. One plugin so far: **integration-status-page** (4.0.3).
 
 This README is the handbook: what the plugin is for, how to work with it day to day, every command, and what each part does and does not prove. The skill's own references go deeper and are linked where they matter.
 
@@ -10,16 +10,15 @@ This README is the handbook: what the plugin is for, how to work with it day to 
 2. [What it is for](#what-it-is-for)
 3. [Quick start](#quick-start)
 4. [Concepts](#concepts): modules, asks, waiting on, lag rules
-5. [Two ways to run v2](#two-ways-to-run-v2): core only, or with the smoke layer
+5. [Two ways to run it](#two-ways-to-run-it): core only, or with the smoke layer
 6. [Commands](#commands)
 7. [Workflows](#workflows): what to do when…
 8. [The smoke layer](#the-smoke-layer): probes, smokes, verdicts, what a pass proves
 9. [The page](#the-page): tabs, tiles, badges, links
 10. [Hooks](#hooks)
-11. [Update a repo's plugin files](#update-a-repos-plugin-files)
-12. [Upgrade from v1](#upgrade-from-v1)
-13. [Troubleshooting and FAQ](#troubleshooting-and-faq)
-14. [Repo layout](#repo-layout) · [Contributing](#contributing)
+11. [Upgrade a repo to the current version](#upgrade-a-repo-to-the-current-version): from any version
+12. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+13. [Repo layout](#repo-layout) · [Contributing](#contributing)
 
 ---
 
@@ -55,7 +54,7 @@ Then start a new session (VS Code: Ctrl+Shift+P → "Developer: Reload Window").
 
 Skip the plugin step: turn on auto-update for `dev-plugins` under `/plugin` → Marketplaces.
 
-A repo set up before 4.0.0 moves to the v4 layout on its first update (once). Where a repo stands: `node <skill folder>/scripts/stamp.mjs --check`.
+The same ask works from any version a repo is on: [Upgrade a repo to the current version](#upgrade-a-repo-to-the-current-version).
 
 ### With or without the smoke layer
 
@@ -66,10 +65,6 @@ A repo set up before 4.0.0 moves to the v4 layout on its first update (once). Wh
 | After an update, run | `pnpm lint`, type check | Also `pnpm status:smoke` (without `--record`) |
 
 An update never adds the smoke layer: ask for it.
-
-### Renamed in 3.0.0
-
-The plugin was `integration-status`. The marketplace maps the old name, so a marketplace update moves your settings. The skill is now `/integration-status-page:integration-status`; nothing in your repos changes name.
 
 ### Needs
 
@@ -173,13 +168,13 @@ It also rejects plain mistakes: duplicate ids, a module linking an unknown ask, 
 
 ---
 
-## Two ways to run v2
+## Two ways to run it
 
-The smoke layer is opt-in. A repo is v2 whenever `packages/integration-status/package.json` has `"integrationStatus": { "schema": 2, … }`; its `layers` say what is installed.
+The smoke layer is opt-in. `integrationStatus.layers` in `packages/integration-status/package.json` says what a repo has installed.
 
 | | Core + page (`layers: ["core", "page"]`) | With the smoke layer (`+ "smoke"`) |
 |---|---|---|
-| Statuses | All v2 statuses: partly connected, `pending`, claimed, waiting on | Same |
+| Statuses | All statuses: partly connected, `pending`, claimed, waiting on | Same |
 | Doc and lint | Generated doc; lint fails when stale | Same, plus a **warning** (never a failure) when results need action |
 | Lag rules | The data-only rules | All rules, including the two that read recorded results |
 | Page | List and grid, status tabs, waiting-on filter, key panel, Copy ask | Same, plus a **Checks** tab, a verification badge on every module and ask, and two coverage tiles |
@@ -473,9 +468,28 @@ If yours differs, add `.claude/integration-status.json` at the repo root, as [`r
 
 ---
 
-## Update a repo's plugin files
+## Upgrade a repo to the current version
 
-Updating the plugin updates the skill and the hooks, not the files setup copied into your repo. To bring those up to date, ask Claude to **"update integration status"**. It runs `scripts/update.mjs`, which compares each of the plugin's files in the repo with the current plugin's version:
+Updating the plugin updates the skill and the hooks on your machine, not the files setup copied into a repo. Those stay as they are until you ask, and a repo keeps working as it is, with or without the plugin.
+
+### One ask, from any version
+
+Update the plugin first ([Get a new release](#3-get-a-new-release)), start a new session, then ask Claude in the repo: **"update integration status"**. It works out where the repo stands from `packages/integration-status/package.json` and takes it all the way:
+
+| The package.json has | Claude does | Commits |
+|---|---|---|
+| No `integrationStatus` field (set up before the data model had a version) | Upgrades the data model, then swaps in the current page, then updates and stamps the files | Three |
+| `integrationStatus` but no `plugin` (set up before the stamp) | Moves the repo's own lines into files it owns (`src/data/apps.ts`, `smoke/sign-in.ts`), then updates and stamps the files | One |
+| `integrationStatus.plugin` older than the installed plugin | Updates the files | One |
+| `integrationStatus.plugin` the same as the installed plugin | Nothing: already current | None |
+
+Every step leaves `pnpm lint` and the type check green, shows its plan first, and writes nothing until you agree. To see where a repo stands without changing anything: `node <skill>/scripts/stamp.mjs --check`.
+
+**Installed the plugin as `integration-status`?** It was renamed to `integration-status-page`. The marketplace maps the old name, so a marketplace update moves your settings; if it doesn't, run the install line again. The skill is now `/integration-status-page:integration-status`; nothing in your repos changes name.
+
+### What an update does to each file
+
+`scripts/update.mjs` compares each of the plugin's files in the repo with the installed plugin's version:
 
 | The repo's file | What happens |
 |---|---|
@@ -484,7 +498,7 @@ Updating the plugin updates the skill and the hooks, not the files setup copied 
 | Edited in the repo | Never overwritten: Claude shows the difference and merges it with you |
 | Dropped from the plugin | Left in place, flagged |
 
-Nothing is written until you confirm. Your own files are never touched: `src/data/` (with `apps.ts`), `smoke/sign-in.ts`, your checks, `smoke/.env`, `package.json` and each app's route. A fix every repo needs goes into the plugin's template, not into one repo's copy. A repo set up before 4.0.0 first moves its own lines out of the plugin's files (`src/data/apps.ts`, `smoke/sign-in.ts`): [`references/upgrade-v4.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v4.md); Claude does this as part of the first update. Details: [`references/update.md`](plugins/integration-status-page/skills/integration-status/references/update.md).
+Your own files are never touched: `src/data/` (with `apps.ts`), `smoke/sign-in.ts`, your checks, `smoke/.env`, `package.json` and each app's route. A fix every repo needs goes into the plugin's template, not into one repo's copy. A repo whose UI package keeps components in subfolders (`shared/`, `ui/`) records the import paths once in the lock, and every update reuses them. Details: [`references/update.md`](plugins/integration-status-page/skills/integration-status/references/update.md).
 
 | Command | Does |
 |---|---|
@@ -492,22 +506,26 @@ Nothing is written until you confirm. Your own files are never touched: `src/dat
 | `node <skill>/scripts/update.mjs` | The plan; writes nothing |
 | `node <skill>/scripts/update.mjs --apply` | Writes the replaced and added files and the lock |
 
-## Upgrade from v1
+### A repo with no version field
 
-Updating the plugin changes nothing in a repo that is already set up: the code lives in your repo. Plugin v2 keeps working with a v1 repo (by the v1 rules), and a v2 repo keeps working for a teammate without the plugin.
-
-To upgrade, ask Claude: **"upgrade integration status to v2"**. It merges the changes into your files (never copies a template over them) in four stages, one commit each, each revertible on its own:
+Its data model is upgraded in stages, each one commit, each revertible on its own. The first two run as part of the update; the last two are opt-in:
 
 | Stage | Adds | New dependency |
 |---|---|---|
 | 1. Core | Partly connected, claimed, pending items, waiting on, lag rules, label key | None |
 | 2. Page | Grid view, status tabs, filters, key panel | None |
-| 3. Smoke (opt-in) | Probes, smokes, evidence, Checks tab | `@playwright/test` |
+| 3. Smoke (opt-in: "add the smoke layer") | Probes, smokes, evidence, Checks tab | `@playwright/test` |
 | 4. Schedule (opt-in, per machine) | Nightly run | None; nothing committed |
 
-Before enforcing the rules, stage 1 runs `pnpm status:doc --problems` and goes through every status that has fallen behind with you, correcting the data in that commit. Existing data files need no other change, and `#module-<id>` / `#ask-<id>` links keep working. Guide: [`references/upgrade-v2.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v2.md).
+Before enforcing the rules, stage 1 runs `pnpm status:doc --problems` and goes through every status that has fallen behind with you, correcting the data in that commit. A `todo` list on a module becomes `pending` items. `#module-<id>` / `#ask-<id>` links keep working. A repo that built its own page takes the plugin's whole in stage 2, since an update replaces the page components from then on; the page needs `success` and `warning` colours in the theme, and Claude adds them if they're missing. Guide: [`references/upgrade-v2.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v2.md).
 
-**Rolling back:** revert the stage's commit. For stage 3 also run `pnpm status:schedule --remove` first, then delete the gitignored files left in `smoke/` (`.env`, `.auth/`, `.last-run.*`, `.results/`).
+### A repo set up before the stamp
+
+Its apps, their names, `UPDATED` and how each app signs in sat inside the plugin's files, so an update couldn't replace them. The first update moves those lines into `src/data/apps.ts` and `smoke/sign-in.ts`, which are the repo's own. Guide: [`references/upgrade-v4.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v4.md).
+
+### Rolling back
+
+Revert the commit. For the smoke stage also run `pnpm status:schedule --remove` first, then delete the gitignored files left in `smoke/` (`.env`, `.auth/`, `.last-run.*`, `.results/`).
 
 ---
 
@@ -583,9 +601,9 @@ plugins/integration-status-page/
       data-model.md              field rules and examples
       smoke.md                   writing and running checks
       writing.md                 how to word modules, asks and checks
-      upgrade-v2.md              v1 → v2, stage by stage
+      upgrade-v2.md              a repo with no version field: data model and page
       update.md                  update a repo's plugin files
-      upgrade-v4.md              v3 → v4: the repo's own files, the stamp
+      upgrade-v4.md              a repo set up before the stamp: its own files
       hook-config.md             per-repo hook settings
     scripts/
       stamp.mjs                  stamp a repo with the version and a lock; --check
