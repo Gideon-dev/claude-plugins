@@ -1,6 +1,6 @@
 ---
 name: integration-status
-description: Frontend↔backend integration tracking and smoke testing for JS/TS monorepos (Turborepo/pnpm, Next.js apps). Use when (1) setting up a new monorepo or asked to "add integration status", "track backend asks" or "set up the status page"; (2) wiring any screen, hook or BFF route to the backend API or SDK; (3) finding, re-checking or confirming a fix for a backend bug, missing endpoint, contract mismatch, security issue or test-environment problem; (4) a product question blocks a screen; (5) asked what is connected, blocked, verified or waiting on the backend; (6) writing or running a probe or smoke check, or asked to "verify the integration", "run the smoke suite" or "add the smoke layer"; (7) asked to upgrade integration status to v2. Keeps every app's modules and every backend ask (where, what, why) in one typed package that renders a lint-checked markdown doc and a flag-gated /integration-status page, with optional Playwright checks whose evidence shows beside each status.
+description: Frontend↔backend integration tracking and smoke testing for JS/TS monorepos (Turborepo/pnpm, Next.js apps). Use when (1) setting up a new monorepo or asked to "add integration status", "track backend asks" or "set up the status page"; (2) wiring any screen, hook or BFF route to the backend API or SDK; (3) finding, re-checking or confirming a fix for a backend bug, missing endpoint, contract mismatch, security issue or test-environment problem; (4) a product question blocks a screen; (5) asked what is connected, blocked, verified or waiting on the backend; (6) writing or running a probe or smoke check, or asked to "verify the integration", "run the smoke suite" or "add the smoke layer"; (7) asked to upgrade integration status to v2; (8) asked to "update integration status" or bring a repo's plugin files up to the installed plugin version. Keeps every app's modules and every backend ask (where, what, why) in one typed package that renders a lint-checked markdown doc and a flag-gated /integration-status page, with optional Playwright checks whose evidence shows beside each status.
 ---
 
 # Integration status
@@ -27,6 +27,10 @@ Read `integrationStatus` in `packages/integration-status/package.json` (or the p
 `integrationStatus.plugin` says which plugin version last stamped the repo's copies of the plugin's files; `integration-status.lock.json` beside it fingerprints them. No `plugin` field means the repo predates the stamp. `node <skill dir>/scripts/stamp.mjs --check` lists each plugin file as unchanged, edited, missing or not stamped, and writes nothing. Run it when a repo's plugin files are in question; stamp (without `--check`) only after setup or an update, as [references/scaffold.md](references/scaffold.md) says.
 
 Never upgrade a repo or add the smoke layer on your own initiative.
+
+## Update the plugin's files
+
+A newer plugin doesn't change the files setup copied into a repo. When the user asks to update them (or, offered once, agrees after `stamp.mjs --check` shows an older stamp), follow [references/update.md](references/update.md): `node <skill dir>/scripts/update.mjs` shows the plan and writes nothing; files nobody edited are replaced, edited ones are merged by hand and never overwritten, and `--apply` writes and re-stamps. Never edit a plugin file in a repo to fix something for every repo: change the template.
 
 ## Scaffold
 

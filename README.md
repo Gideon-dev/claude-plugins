@@ -16,9 +16,10 @@ This README is the handbook: what the plugin is for, how to work with it day to 
 8. [The smoke layer](#the-smoke-layer): probes, smokes, verdicts, what a pass proves
 9. [The page](#the-page): tabs, tiles, badges, links
 10. [Hooks](#hooks)
-11. [Upgrade from v1](#upgrade-from-v1)
-12. [Troubleshooting and FAQ](#troubleshooting-and-faq)
-13. [Repo layout](#repo-layout) · [Contributing](#contributing)
+11. [Update a repo's plugin files](#update-a-repos-plugin-files)
+12. [Upgrade from v1](#upgrade-from-v1)
+13. [Troubleshooting and FAQ](#troubleshooting-and-faq)
+14. [Repo layout](#repo-layout) · [Contributing](#contributing)
 
 ---
 
@@ -447,6 +448,25 @@ If yours differs, add `.claude/integration-status.json` at the repo root, as [`r
 
 ---
 
+## Update a repo's plugin files
+
+Updating the plugin updates the skill and the hooks, not the files setup copied into your repo. To bring those up to date, ask Claude to **"update integration status"**. It runs `scripts/update.mjs`, which compares each of the plugin's files in the repo with the current plugin's version:
+
+| The repo's file | What happens |
+|---|---|
+| Unchanged since it was stamped | Replaced with the plugin's version |
+| Missing, or new in the plugin | Added |
+| Edited in the repo | Never overwritten: Claude shows the difference and merges it with you |
+| Dropped from the plugin | Left in place, flagged |
+
+Nothing is written until you confirm. Your own files are never touched: `src/data/` (with `apps.ts`), `smoke/sign-in.ts`, your checks, `smoke/.env`, `package.json` and each app's route. A fix every repo needs goes into the plugin's template, not into one repo's copy. Details: [`references/update.md`](plugins/integration-status-page/skills/integration-status/references/update.md).
+
+| Command | Does |
+|---|---|
+| `node <skill>/scripts/stamp.mjs --check` | Which plugin version stamped the repo, and each plugin file: unchanged, edited, missing |
+| `node <skill>/scripts/update.mjs` | The plan; writes nothing |
+| `node <skill>/scripts/update.mjs --apply` | Writes the replaced and added files and the lock |
+
 ## Upgrade from v1
 
 Updating the plugin changes nothing in a repo that is already set up: the code lives in your repo. Plugin v2 keeps working with a v1 repo (by the v1 rules), and a v2 repo keeps working for a teammate without the plugin.
@@ -539,9 +559,11 @@ plugins/integration-status-page/
       smoke.md                   writing and running checks
       writing.md                 how to word modules, asks and checks
       upgrade-v2.md              v1 → v2, stage by stage
+      update.md                  update a repo's plugin files
       hook-config.md             per-repo hook settings
     scripts/
       stamp.mjs                  stamp a repo with the version and a lock; --check
+      update.mjs                 bring a repo's plugin files up to this version
       lib.mjs                    manifest, lock and fingerprints
     templates/
       manifest.json              which templates are the plugin's and which the repo's

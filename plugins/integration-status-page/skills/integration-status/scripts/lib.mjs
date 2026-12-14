@@ -4,8 +4,9 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const TEMPLATES = join(SKILL_DIR, 'templates');
@@ -151,6 +152,61 @@ export function stampVersion(repo, roots, version) {
 /** The plugin entries for the layers the repo has installed. */
 export function installedEntries(manifest, layers) {
   return manifest.plugin.filter((entry) => layers.includes(entry.layer));
+}
+
+/** The workspace scope, from the package's name: `@repo/integration-status` → `@repo`. */
+export function scopeOf(pkg) {
+  const scope = /^(@[^/]+)\//.exec(pkg.name ?? '')?.[1];
+  if (!scope) {
+    throw new Error(
+      `Can't tell the scope from the package name "${pkg.name}": expected @scope/integration-status.`,
+    );
+  }
+  return scope;
+}
+
+/**
+ * A plugin file filled in for this repo. Plugin files hold no placeholder
+ * but __SCOPE__; any other one left means the template is wrong.
+ */
+export function render(entry, scope) {
+  const text = readFileSync(join(TEMPLATES, entry.template), 'utf8')
+    .replace(/\r\n/g, '\n')
+    .replaceAll('__SCOPE__', scope);
+  const left = /__[A-Z][A-Z_]*__/.exec(text);
+  if (left) {
+    throw new Error(`${entry.template} still has ${left[0]} after filling it in.`);
+  }
+  return text;
+}
+
+/**
+ * The repo's own Prettier, with its config, as a function from (text,
+ * repo-relative path) to formatted text. Plugin files are compared and
+ * written formatted, as the repo's commit hook would leave them. Without
+ * Prettier in the repo, text passes through unchanged.
+ */
+export async function repoFormatter(repo) {
+  let prettier;
+  try {
+    const require = createRequire(join(repo, 'package.json'));
+    prettier = await import(pathToFileURL(require.resolve('prettier')).href);
+  } catch {
+    return { name: null, format: async (text) => text };
+  }
+  return {
+    name: 'prettier',
+    format: async (text, target) => {
+      const filepath = join(repo, target);
+      try {
+        const options = (await prettier.resolveConfig(filepath)) ?? {};
+        return await prettier.format(text, { ...options, filepath });
+      } catch {
+        // A file Prettier can't parse (or ignores) is compared as it is.
+        return text;
+      }
+    },
+  };
 }
 
 /** Parses --name value pairs and bare --flags. */
