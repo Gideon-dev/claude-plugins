@@ -50,7 +50,7 @@ Log on every one of these events. Read [references/data-model.md](references/dat
 | A pending item is done or confirmed | Remove it. If nothing holds the module back any more, promote it to `connected` |
 | A new screen is built with no backend work | Add the module (`ready` or `no-backend`) so nothing is invisible |
 
-Always, with any of the above: bump `UPDATED` in `src/report.ts` to today, run `pnpm status:doc`, and make sure `pnpm lint` passes. Never edit the markdown doc by hand.
+Always, with any of the above: bump `UPDATED` in `src/data/apps.ts` to today, run `pnpm status:doc`, and make sure `pnpm lint` passes. Never edit the markdown doc by hand.
 
 **A status may not lag.** `pnpm status:doc` fails, naming the module or ask, when: a `partial` module has nothing holding it back; a `blocked` module has no open or claimed ask; a `connected` module still has `pending` items; a `claimed` ask's recorded probe passes; a `partial` module held only by `check` items has a recorded passing smoke. Fix the data as the message says. Do not work around the rule.
 

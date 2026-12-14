@@ -1,5 +1,4 @@
 import type {
-  AppId,
   AskKind,
   AskPriority,
   AskStatus,
@@ -26,10 +25,8 @@ export interface LabelInfo {
   next: string;
 }
 
-/** One entry per app id. */
-export const APP_NAMES: Record<AppId, string> = {
-  __APP_ID__: '__APP_NAME__',
-};
+/** The repo names its apps in src/data/apps.ts. */
+export { APP_NAMES } from './data/apps';
 
 export const STATUS_INFO: Record<ModuleStatus, LabelInfo> = {
   connected: {

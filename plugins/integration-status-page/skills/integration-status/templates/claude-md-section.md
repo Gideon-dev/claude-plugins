@@ -6,5 +6,5 @@
 - An ask moves open → claimed (`claimed` date: the backend says it is fixed) → fixed (`fixed` date: someone checked it on the test backend). Never mark it fixed on someone's word, and never delete it.
 - Also log what was checked by hand: when a `pending` check is confirmed, remove it and promote the module.
 - If `packages/integration-status/smoke` exists: write a probe for each new ask and a smoke for each wired screen, run `pnpm status:smoke`, change the statuses it calls for, then `pnpm status:smoke --record`. No tokens, passwords or response bodies in checks or data.
-- With every change: bump `UPDATED` in `src/report.ts`, run `pnpm status:doc`. Never edit the markdown by hand.
+- With every change: bump `UPDATED` in `src/data/apps.ts`, run `pnpm status:doc`. Never edit the markdown by hand.
 - Commit the log separately, right after the wiring commit: `docs(integration-status): log the <thing> checks`, naming the ask ids added, updated or fixed in the body.

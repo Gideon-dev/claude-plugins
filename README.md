@@ -213,7 +213,7 @@ A red run means **a check contradicts the data** (a regression, or an open ask t
 | `INTEGRATION_STATUS_API_URL` | The test backend that probes call |
 | `INTEGRATION_STATUS_API_TOKEN` | Optional bearer token sent on every probe request |
 | `INTEGRATION_STATUS_APP_URL_<APP>` | Where an app runs for its smokes. Default `http://localhost:<dev port>`, so start the app first, or point it at a deployed test app. `<APP>` is the app id in capitals with `-` as `_` |
-| `INTEGRATION_STATUS_<APP>_EMAIL` / `_PASSWORD` | Sign-in for screens behind auth, read by `smoke/auth.setup.ts` |
+| `INTEGRATION_STATUS_<APP>_EMAIL` / `_PASSWORD` | Sign-in for screens behind auth, read by `smoke/sign-in.ts` |
 
 ### Nightly run (opt-in, per machine)
 
@@ -237,7 +237,7 @@ What happens, and who does it, for each situation. With the plugin installed, Cl
 1. Commit the code: `feat(<app>): wire the <thing>`.
 2. Update the module: **connected** if all of it works, **partly connected** if something is held back (link the asks, or add `pending` items), with `endpoints` and a `note`.
 3. *With the smoke layer:* write `smoke/modules/<app>/<module-id>.smoke.ts`, run `pnpm status:smoke <file>`, read it.
-4. Bump `UPDATED` in `src/report.ts`, run `pnpm status:doc`, make sure `pnpm lint` passes.
+4. Bump `UPDATED` in `src/data/apps.ts`, run `pnpm status:doc`, make sure `pnpm lint` passes.
 5. Commit the log **separately, right after**: `docs(integration-status): log the <thing> checks`, naming the asks added, updated or fixed in the body. With the smoke layer, the checks and `evidence.ts` go in this commit too.
 
 ### I found a backend bug, gap, contract mismatch or security hole
@@ -492,7 +492,7 @@ That is a lag rule. The message says what to do (promote, add the pending item, 
 
 ### A probe fails with 401 or 403
 
-Probably sign-in, not the fault the ask describes; the page flags it. Check `INTEGRATION_STATUS_API_TOKEN` in `smoke/.env`. For smokes, check the app's credentials and `smoke/auth.setup.ts`. Don't change a status on this result.
+Probably sign-in, not the fault the ask describes; the page flags it. Check `INTEGRATION_STATUS_API_TOKEN` in `smoke/.env`. For smokes, check the app's credentials and `smoke/sign-in.ts`. Don't change a status on this result.
 
 ### A check says it could not reach the server
 
@@ -555,9 +555,12 @@ packages/integration-status/
   scripts/write-doc.mjs          pnpm status:doc
   src/
     types.ts  labels.ts  report.ts  evidence.ts  render-doc.ts
-    data/<app>.ts  data/asks.ts  data/evidence.ts
+    data/                        the repo's own: a plugin update never changes it
+      apps.ts                    the app list, names and UPDATED
+      <app>.ts  asks.ts  evidence.ts
   smoke/                         only with the smoke layer
     helpers.ts                   probeAsk() and smokeModule()
+    sign-in.ts                   the repo's own: how each app signs in
     run.mjs  schedule.mjs  playwright.config.ts  reporter.ts  auth.setup.ts  app-down.ts
     asks/<ask-id>.probe.ts
     modules/<app>/<module-id>.smoke.ts

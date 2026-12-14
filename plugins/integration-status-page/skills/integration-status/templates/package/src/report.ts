@@ -1,7 +1,6 @@
+import { APPS, UPDATED } from './data/apps';
 import { ASKS } from './data/asks';
 import { EVIDENCE } from './data/evidence';
-// One import per app data file.
-import { __APP_CONST__ } from './data/__APP_ID__';
 import {
   askVerdict,
   checkId,
@@ -33,13 +32,8 @@ import {
   type WaitingOn,
 } from './types';
 
-/** Bump with every data change; the page and the doc show it. */
-export const UPDATED = '__TODAY__';
-
-/** One entry per app id. */
-export const APPS: Record<AppId, AppStatus> = {
-  __APP_ID__: __APP_CONST__,
-};
+/** The repo keeps its apps and the last-updated date in src/data/apps.ts. */
+export { APPS, UPDATED };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 

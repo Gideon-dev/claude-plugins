@@ -2,7 +2,7 @@
 
 How to word all of this so both engineers and non-technical staff can act on it: [writing.md](writing.md).
 
-Types live in `src/types.ts`. Data lives in `src/data/<app>.ts` (one `AppStatus` per app) and `src/data/asks.ts` (every ask). `src/report.ts` joins them and validates (`problems()`): a duplicate id, a module pointing at an unknown ask, a malformed date, or a status that has fallen behind its own reasons fails `pnpm status:doc --check` and so `pnpm lint`. `src/data/evidence.ts` holds what the smoke layer recorded; never edit it by hand.
+Types live in `src/types.ts`. Data lives in `src/data/`: `apps.ts` (the app ids, names, the `APPS` map and `UPDATED`), `<app>.ts` (one `AppStatus` per app) and `asks.ts` (every ask). Everything in `src/data/` is the repo's own; the rest of the package is the plugin's. `src/report.ts` joins them and validates (`problems()`): a duplicate id, a module pointing at an unknown ask, a malformed date, or a status that has fallen behind its own reasons fails `pnpm status:doc --check` and so `pnpm lint`. `src/data/evidence.ts` holds what the smoke layer recorded; never edit it by hand.
 
 ## Module
 

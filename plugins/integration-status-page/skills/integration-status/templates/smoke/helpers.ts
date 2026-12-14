@@ -1,5 +1,6 @@
 import {
   type APIRequestContext,
+  type Browser,
   type Page,
   type TestInfo,
   test,
@@ -469,6 +470,45 @@ export function smokeModule(
       );
     },
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sign-in: what smoke/sign-in.ts is given for each app.               */
+/* ------------------------------------------------------------------ */
+
+/** The app id as it appears in smoke/.env keys: capitals, `-` as `_`. */
+function envId(id: AppId): string {
+  return id.toUpperCase().replaceAll('-', '_');
+}
+
+/** Where an app runs: INTEGRATION_STATUS_APP_URL_<APP>, else localhost on its port. */
+export function appBaseURL(id: AppId): string {
+  return (
+    process.env[`INTEGRATION_STATUS_APP_URL_${envId(id)}`] ??
+    `http://localhost:${APPS[id].port}`
+  );
+}
+
+/** INTEGRATION_STATUS_<APP>_<name> from smoke/.env, e.g. `EMAIL`. */
+export function credentialOf(id: AppId, name: string): string | undefined {
+  return process.env[`INTEGRATION_STATUS_${envId(id)}_${name}`];
+}
+
+/** Where an app's signed-in browser state is saved (gitignored). */
+export function statePath(id: AppId): string {
+  return `smoke/.auth/${id}.json`;
+}
+
+/** What smoke/sign-in.ts gets for each app. */
+export interface SignInContext {
+  browser: Browser;
+  id: AppId;
+  /** Where the app runs. */
+  baseURL: string;
+  /** Save the signed-in state here: `context.storageState({ path: statePath })`. */
+  statePath: string;
+  /** INTEGRATION_STATUS_<APP>_<name> from smoke/.env: `credential('EMAIL')`. */
+  credential: (name: string) => string | undefined;
 }
 
 export { expect } from '@playwright/test';

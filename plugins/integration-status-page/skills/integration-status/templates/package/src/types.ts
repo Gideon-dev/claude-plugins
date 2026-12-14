@@ -4,8 +4,10 @@
  * in-app `/integration-status` pages and `docs/api-integration-status.md`.
  */
 
-/** One id per app under apps/. */
-export const APP_IDS = ['__APP_ID__'] as const;
+import { APP_IDS } from './data/apps';
+
+/** The repo lists its apps in src/data/apps.ts. */
+export { APP_IDS };
 
 export type AppId = (typeof APP_IDS)[number];
 

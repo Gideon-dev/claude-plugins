@@ -2,6 +2,10 @@
 
 Templates are in `../templates/` (relative to this file). Copy them, fill the placeholders, and adapt to the repo; they assume a pnpm/Turborepo monorepo with Next.js App Router apps and a shared shadcn UI package. Read the repo's own conventions (CLAUDE.md, lint config, tsconfig packages) first and follow them where they differ.
 
+## What is whose
+
+The repo owns `src/data/` (including `apps.ts`), `smoke/sign-in.ts`, its checks (`smoke/asks/`, `smoke/modules/`), `smoke/.env`, `package.json`, `tsconfig.json` and each app's route. Everything else copied from the templates is the plugin's: keep the repo's changes out of it, so a plugin update can replace it. When a plugin file has to change for this repo, change the template in the plugin instead.
+
 ## Placeholders
 
 | Placeholder | Example | Where |
@@ -9,11 +13,11 @@ Templates are in `../templates/` (relative to this file). Copy them, fill the pl
 | `__SCOPE__` | `@repo` | every template |
 | `__TSCONFIG__` | `@repo/typescript-config/internal-package.json` | `package/tsconfig.json` |
 | `__TYPESCRIPT_VERSION__` | the version the other packages pin | `package/package.json` |
-| `__APP_ID__` | `learner` | `types.ts`, `labels.ts`, `report.ts`, data file, route (repeat the entry per app) |
-| `__APP_CONST__` | `LEARNER` | data file, `report.ts` |
-| `__APP_NAME__` | `Learner app` | data file, `labels.ts` |
+| `__APP_ID__` | `learner` | `data/apps.ts`, data file, route (repeat the entry per app) |
+| `__APP_CONST__` | `LEARNER` | data file, `data/apps.ts` |
+| `__APP_NAME__` | `Learner app` | data file, `data/apps.ts` |
 | `__APP_PORT__` | `3002` | data file |
-| `__TODAY__` | `YYYY-MM-DD` | `report.ts` |
+| `__TODAY__` | `YYYY-MM-DD` | `data/apps.ts` |
 | `__APP_ENV__` | `LEARNER` (the app id in capitals, `-` as `_`) | `smoke/env.example` (smoke layer only) |
 
 After filling, search the new files for `__` to make sure none is left.
@@ -32,10 +36,8 @@ After filling, search the new files for `__` to make sure none is left.
 Copy `templates/package/` there. Then:
 
 - Replace `__SCOPE__` and `__TSCONFIG__` everywhere.
-- `src/types.ts`: `APP_IDS` lists every app id.
-- `src/labels.ts`: `APP_NAMES` has every app.
+- `src/data/apps.ts`: `APP_IDS` lists every app id, `APP_NAMES` names each, `APPS` imports each app's data file, `UPDATED` is today.
 - `src/data/<app-id>.ts`: one per app from `src/data/app.ts.template` (then delete the template). Constant name in SCREAMING_SNAKE (`LEARNER`, `SUPER_ADMIN`).
-- `src/report.ts`: import every app constant and list it in `APPS`; set `UPDATED` to today.
 - `src/data/asks.ts` and `src/data/evidence.ts`: start empty (`[]`).
 - `package.json`: the `integrationStatus` field marks the repo as schema 2; `layers` lists what is installed (`core`, `page`, and `smoke` after step 6). Remove `page` if step 3 is skipped.
 - Add `typescript` to devDependencies at the version the other packages use.
@@ -81,7 +83,7 @@ Ask once: "Add the smoke layer (Playwright checks that test what the data claims
   - `"status:schedule": "node packages/integration-status/smoke/schedule.mjs"`
 - If the repo's lint or format step covers the package, exclude `smoke/.results` and `smoke/.auth`.
 - `pnpm install`. For module smokes, also `pnpm --filter <scope>/integration-status exec playwright install chromium` (probes need no browser).
-- With the user: copy `smoke/env.example` to `smoke/.env` and fill in the test backend URL and a **dedicated test account**. Never commit it. If screens are behind sign-in, fill `signIn` in `smoke/auth.setup.ts` for those apps.
+- With the user: copy `smoke/env.example` to `smoke/.env` and fill in the test backend URL and a **dedicated test account**. Never commit it. If screens are behind sign-in, fill `signIn` in `smoke/sign-in.ts` for those apps.
 - Write the first two checks together (see `smoke.md`): a probe for one open ask, a smoke for one connected module.
 - Do **not** run `pnpm status:schedule`. It is each developer's own choice; mention that it exists.
 

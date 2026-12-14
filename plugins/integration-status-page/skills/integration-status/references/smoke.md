@@ -21,7 +21,7 @@ A red run means a check contradicts the data. It never fails lint.
 
 ## Settings: `smoke/.env` (gitignored)
 
-Copy `smoke/env.example`. `INTEGRATION_STATUS_API_URL` is the test backend for probes; `INTEGRATION_STATUS_API_TOKEN` is an optional bearer token; `INTEGRATION_STATUS_APP_URL_<APP>` is where an app runs for module smokes (default `http://localhost:<dev port>`, so start the app first or point this at a deployed one). Sign-in for screens behind auth is set up in `smoke/auth.setup.ts`, with a dedicated test account.
+Copy `smoke/env.example`. `INTEGRATION_STATUS_API_URL` is the test backend for probes; `INTEGRATION_STATUS_API_TOKEN` is an optional bearer token; `INTEGRATION_STATUS_APP_URL_<APP>` is where an app runs for module smokes (default `http://localhost:<dev port>`, so start the app first or point this at a deployed one). Sign-in for screens behind auth is the repo's own code in `smoke/sign-in.ts` (`auth.setup.ts` calls it for each app), with a dedicated test account.
 
 ## Writing a probe
 
