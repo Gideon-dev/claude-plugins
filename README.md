@@ -6,7 +6,7 @@ This README is the handbook: what the plugin is for, how to work with it day to 
 
 **Contents**
 
-1. [Install](#install)
+1. [Install and update](#install-and-update)
 2. [What it is for](#what-it-is-for)
 3. [Quick start](#quick-start)
 4. [Concepts](#concepts): modules, asks, waiting on, lag rules
@@ -23,32 +23,57 @@ This README is the handbook: what the plugin is for, how to work with it day to 
 
 ---
 
-## Install
+## Install and update
 
-**From a terminal** (works everywhere, including when the VS Code chat says `/plugin isn't available in this environment`):
+### 1. Install the plugin (once per machine)
+
+In a terminal (works everywhere, including VS Code, where `/plugin` isn't available):
 
 ```
-claude plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
+claude plugin marketplace add Gideon-dev/claude-plugins
 claude plugin install integration-status-page@dev-plugins
 ```
 
-**Or inside a Claude Code session** that supports the plugin menu (terminal `claude`, desktop app):
+Or in the chat of the terminal `claude` or the desktop app: the same two lines, starting `/plugin` instead of `claude plugin`.
 
-```
-/plugin marketplace add git@github.com:Gideon-dev/claude-plugins.git
-/plugin install integration-status-page@dev-plugins
-```
+Then start a new session (VS Code: Ctrl+Shift+P → "Developer: Reload Window").
 
-Then start a new session (in VS Code: Ctrl+Shift+P → "Developer: Reload Window").
+### 2. Use it in a repo
 
-**Installed before 3.0.0?** The plugin was called `integration-status`. The marketplace maps the old name to the new one, so after `claude plugin marketplace update dev-plugins` your settings follow it. The skill is now `/integration-status-page:integration-status`. Nothing in your repos changes: the package, the page, `.claude/integration-status.json` and the `docs(integration-status)` commits keep their names.
-
-| Need to know | |
+| The repo | Ask Claude |
 |---|---|
-| Private repo | You need collaborator access and an SSH key git can use. Over HTTPS: `https://github.com/Gideon-dev/claude-plugins.git` |
-| Hooks | Need Node on your PATH |
-| Scripts in your repo | Need Node 22.18+ (or 23.6+): they run TypeScript directly |
-| Updates | `claude plugin marketplace update dev-plugins` |
+| Doesn't have it yet | **"set up integration status"**: copies the files, fills in every screen, stamps the repo |
+| Already has it (committed by a teammate) | Nothing to set up: ask **"what's the integration status?"** or just wire screens |
+| Wants the Playwright checks | **"add the smoke layer"** (needs a test account in `smoke/.env`) |
+
+### 3. Get a new release
+
+| Step | Command or ask | Updates |
+|---|---|---|
+| Plugin | `claude plugin marketplace update dev-plugins`, then `claude plugin update integration-status-page@dev-plugins`, then a new session | The skill and the hooks, in every repo |
+| Each repo | **"update integration status"** | The files setup copied in: unchanged ones are replaced, edited ones merged with you. Plan first, nothing written until you agree |
+
+Skip the plugin step: turn on auto-update for `dev-plugins` under `/plugin` → Marketplaces.
+
+A repo set up before 4.0.0 moves to the v4 layout on its first update (once). Where a repo stands: `node <skill folder>/scripts/stamp.mjs --check`.
+
+### With or without the smoke layer
+
+| | Without | With |
+|---|---|---|
+| An update refreshes | The package code and the page | Also the smoke runner, helpers, reporter and config |
+| Never touched | `src/data/` | Also your checks, `smoke/sign-in.ts`, `smoke/.env`, your own smoke helpers |
+| After an update, run | `pnpm lint`, type check | Also `pnpm status:smoke` (without `--record`) |
+
+An update never adds the smoke layer: ask for it.
+
+### Renamed in 3.0.0
+
+The plugin was `integration-status`. The marketplace maps the old name, so a marketplace update moves your settings. The skill is now `/integration-status-page:integration-status`; nothing in your repos changes name.
+
+### Needs
+
+Node on your PATH (hooks); Node 22.18+ or 23.6+ in the repo (its scripts run TypeScript directly).
 
 ---
 
