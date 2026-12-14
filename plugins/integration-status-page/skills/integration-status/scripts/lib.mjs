@@ -190,19 +190,30 @@ export async function repoFormatter(repo) {
   let prettier;
   try {
     const require = createRequire(join(repo, 'package.json'));
-    prettier = await import(pathToFileURL(require.resolve('prettier')).href);
+    const loaded = await import(pathToFileURL(require.resolve('prettier')).href);
+    // require.resolve finds the CommonJS build, whose API is on `default`.
+    prettier = typeof loaded.format === 'function' ? loaded : loaded.default;
   } catch {
-    return { name: null, format: async (text) => text };
+    return { name: null, failures: [], format: async (text) => text };
   }
+  const failures = [];
   return {
     name: 'prettier',
+    // Files Prettier couldn't format: they are compared unformatted, so
+    // they may show as different when only the formatting is.
+    failures,
     format: async (text, target) => {
       const filepath = join(repo, target);
       try {
+        // Files Prettier has no parser for, or ignores, stay as they are.
+        const info = await prettier.getFileInfo(filepath);
+        if (info.ignored || !info.inferredParser) return text;
         const options = (await prettier.resolveConfig(filepath)) ?? {};
         return await prettier.format(text, { ...options, filepath });
-      } catch {
-        // A file Prettier can't parse (or ignores) is compared as it is.
+      } catch (error) {
+        failures.push(
+          `${target}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
+        );
         return text;
       }
     },

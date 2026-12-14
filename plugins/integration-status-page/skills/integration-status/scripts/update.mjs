@@ -120,6 +120,12 @@ try {
   }
   for (const target of dropped) console.log(`  ${WORDS.dropped}: ${target}`);
   console.log(`  ${byState('same').length} files already match.`);
+  if (formatter.failures.length) {
+    console.log(
+      'Prettier could not format these, so they were compared unformatted (a difference may be formatting only):',
+    );
+    for (const failure of formatter.failures) console.log(`  ${failure}`);
+  }
 
   if (!apply) {
     console.log(

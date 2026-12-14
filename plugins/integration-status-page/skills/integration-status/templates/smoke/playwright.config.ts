@@ -36,7 +36,11 @@ export default defineConfig({
   // One retry: the test backend is shared and sometimes slow. A check that
   // needed it is flagged as flaky on the page.
   retries: 1,
-  timeout: 30_000,
+  // A smoke walks several screens, and a dev server compiles each on its
+  // first visit.
+  timeout: 120_000,
+  // The apps under test are dev servers on this machine: keep the load low.
+  workers: 4,
   reporter: [['list'], ['./reporter.ts']],
   projects: [
     {
@@ -56,6 +60,8 @@ export default defineConfig({
       dependencies: ['setup'],
       use: {
         baseURL: appUrl(id, APPS[id].port),
+        // A click that finds nothing fails its own step, not the whole check.
+        actionTimeout: 20_000,
         // Written by auth.setup.ts before any smoke runs.
         storageState: `smoke/.auth/${id}.json`,
       },

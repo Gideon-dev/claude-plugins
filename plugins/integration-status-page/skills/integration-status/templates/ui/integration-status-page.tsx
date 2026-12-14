@@ -149,21 +149,24 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
 
   // Restore the Modules view from the link, then from the last visit.
   React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromLink = params.get('view');
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(VIEW_KEY);
-    } catch {
-      // Storage blocked: the list is the default.
+    function restore(): void {
+      const params = new URLSearchParams(window.location.search);
+      const fromLink = params.get('view');
+      let stored: string | null = null;
+      try {
+        stored = window.localStorage.getItem(VIEW_KEY);
+      } catch {
+        // Storage blocked: the list is the default.
+      }
+      const next = fromLink ?? stored;
+      if (next === 'grid' || next === 'list') setView(next);
+      const wanted = params.get('status');
+      if (isStatus(wanted) || wanted === 'disagrees') setStatus(wanted);
+      const who = params.get('waiting');
+      if (isWaiting(who)) setWaiting(who);
+      setRestored(true);
     }
-    const next = fromLink ?? stored;
-    if (next === 'grid' || next === 'list') setView(next);
-    const wanted = params.get('status');
-    if (isStatus(wanted) || wanted === 'disagrees') setStatus(wanted);
-    const who = params.get('waiting');
-    if (isWaiting(who)) setWaiting(who);
-    setRestored(true);
+    restore();
   }, []);
 
   // Keep the link in step with the view, without adding history entries.
@@ -238,12 +241,14 @@ function IntegrationStatusPage({ report, today }: IntegrationStatusPageProps) {
       (waiting === null || module.waitingOn.includes(waiting)) &&
       moduleMatches(module, query),
   );
-  const waitingCounts = Object.fromEntries(
-    WAITING_ON.map((who) => [
-      who,
-      modules.filter((module) => module.waitingOn.includes(who)).length,
-    ]),
-  ) as Record<WaitingOn, number>;
+  const waitingFor = (who: WaitingOn): number =>
+    modules.filter((module) => module.waitingOn.includes(who)).length;
+  const waitingCounts: Record<WaitingOn, number> = {
+    frontend: waitingFor('frontend'),
+    backend: waitingFor('backend'),
+    product: waitingFor('product'),
+    check: waitingFor('check'),
+  };
   const openAsks = asks.filter(
     (ask) =>
       (priority === null || ask.priority === priority) &&

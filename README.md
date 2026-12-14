@@ -1,6 +1,6 @@
 # dev-plugins
 
-A Claude Code plugin marketplace. One plugin so far: **integration-status-page** (v3.0.0).
+A Claude Code plugin marketplace. One plugin so far: **integration-status-page** (v4.0.0).
 
 This README is the handbook: what the plugin is for, how to work with it day to day, every command, and what each part does and does not prove. The skill's own references go deeper and are linked where they matter.
 
@@ -459,7 +459,7 @@ Updating the plugin updates the skill and the hooks, not the files setup copied 
 | Edited in the repo | Never overwritten: Claude shows the difference and merges it with you |
 | Dropped from the plugin | Left in place, flagged |
 
-Nothing is written until you confirm. Your own files are never touched: `src/data/` (with `apps.ts`), `smoke/sign-in.ts`, your checks, `smoke/.env`, `package.json` and each app's route. A fix every repo needs goes into the plugin's template, not into one repo's copy. Details: [`references/update.md`](plugins/integration-status-page/skills/integration-status/references/update.md).
+Nothing is written until you confirm. Your own files are never touched: `src/data/` (with `apps.ts`), `smoke/sign-in.ts`, your checks, `smoke/.env`, `package.json` and each app's route. A fix every repo needs goes into the plugin's template, not into one repo's copy. A repo set up before 4.0.0 first moves its own lines out of the plugin's files (`src/data/apps.ts`, `smoke/sign-in.ts`): [`references/upgrade-v4.md`](plugins/integration-status-page/skills/integration-status/references/upgrade-v4.md); Claude does this as part of the first update. Details: [`references/update.md`](plugins/integration-status-page/skills/integration-status/references/update.md).
 
 | Command | Does |
 |---|---|
@@ -560,6 +560,7 @@ plugins/integration-status-page/
       writing.md                 how to word modules, asks and checks
       upgrade-v2.md              v1 → v2, stage by stage
       update.md                  update a repo's plugin files
+      upgrade-v4.md              v3 → v4: the repo's own files, the stamp
       hook-config.md             per-repo hook settings
     scripts/
       stamp.mjs                  stamp a repo with the version and a lock; --check

@@ -423,9 +423,11 @@ export function getAppReport(
     modules,
     asks: asks
       .filter((ask) => ask.status !== 'fixed')
+      // oxlint-disable-next-line unicorn/no-array-sort -- sorts the fresh array filter() returns; toSorted() needs the ES2023 lib
       .sort((a, b) => rank(a) - rank(b)),
     fixed: asks
       .filter((ask) => ask.status === 'fixed')
+      // oxlint-disable-next-line unicorn/no-array-sort -- as above
       .sort((a, b) => (b.fixed ?? '').localeCompare(a.fixed ?? '')),
     problems: problems(),
     smoke: EVIDENCE.length > 0,

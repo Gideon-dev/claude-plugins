@@ -30,7 +30,7 @@ Never upgrade a repo or add the smoke layer on your own initiative.
 
 ## Update the plugin's files
 
-A newer plugin doesn't change the files setup copied into a repo. When the user asks to update them (or, offered once, agrees after `stamp.mjs --check` shows an older stamp), follow [references/update.md](references/update.md): `node <skill dir>/scripts/update.mjs` shows the plan and writes nothing; files nobody edited are replaced, edited ones are merged by hand and never overwritten, and `--apply` writes and re-stamps. Never edit a plugin file in a repo to fix something for every repo: change the template.
+A newer plugin doesn't change the files setup copied into a repo. When the user asks to update them (or, offered once, agrees after `stamp.mjs --check` shows an older stamp), follow [references/update.md](references/update.md) (a repo set up by plugin 3.x or earlier first moves to the v4 layout: [references/upgrade-v4.md](references/upgrade-v4.md)): `node <skill dir>/scripts/update.mjs` shows the plan and writes nothing; files nobody edited are replaced, edited ones are merged by hand and never overwritten, and `--apply` writes and re-stamps. Never edit a plugin file in a repo to fix something for every repo: change the template.
 
 ## Scaffold
 

@@ -14,7 +14,7 @@
       "name": "integration-status-page",
       "source": "./plugins/integration-status-page",
       "description": "Track every app module and every backend ask in a typed package, render a doc and a flag-gated page from it, stop statuses falling behind, and optionally test each claim with Playwright checks whose evidence shows beside it.",
-      "version": "3.0.0"
+      "version": "4.0.0"
     }
   ]
 }
