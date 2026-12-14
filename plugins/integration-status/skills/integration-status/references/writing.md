@@ -27,6 +27,7 @@ There is no word limit. A field is as long as the facts need: an ask that explai
 - **Don't paste bodies, tokens or passwords** anywhere: not in an ask, a note, a history event or a check message.
 - **Don't write fog**: "various issues", "doesn't work properly", "needs improvement", "some endpoints". Say which, and how.
 - **Don't write status in prose that the data already says.** The badge says "Fix not on test yet"; the text says what was found and when.
+- **Don't turn an app's `summary` into a log.** It describes the app (who uses it, what it covers, what mainly holds it back), not counts, status rules, dated QA runs or file links the page shows elsewhere.
 - **Don't shorten until the meaning goes.** "Profile broken" helps nobody; "Saving a profile without a phone number fails with a 500, so people can't change their name" does.
 - **Don't let jargon stand alone.** "BFF", "DTO", "enum" are fine next to plain words ("the app's server route (BFF)"), never instead of them.
 

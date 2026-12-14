@@ -107,4 +107,8 @@ Good:
 
 ## App entry
 
-`src/data/<app>.ts` exports one `AppStatus`: `id` (in `APP_IDS`), `name`, `port` (local dev port), `summary` (one or two sentences on where the app stands overall; refresh it when the picture changes), `modules`.
+`src/data/<app>.ts` exports one `AppStatus`: `id` (in `APP_IDS`), `name`, `port` (local dev port), `summary`, `modules`.
+
+`summary` is the paragraph under the app's name. Write it for someone who has never seen the app: who uses it and what it covers, named the way they see it, then one line on what mainly holds it back. Three or four sentences. Leave out what the page already shows: module counts, what the statuses mean, per-module detail, how each thing was checked, dated QA notes and links to hand-over files. Refresh it when the app gains an area or what holds it back changes.
+
+> The app lecturers use to build and teach courses: the course builder, the question bank and review queue, grading, messages, students and analytics, live sessions over Zoom, and earnings and payouts. Lecturers sign up on their own or join an institution through an invite. Every area reads the real backend; what is held back mostly waits for the next backend release to reach test.

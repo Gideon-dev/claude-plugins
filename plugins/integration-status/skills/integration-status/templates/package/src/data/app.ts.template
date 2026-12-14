@@ -11,7 +11,7 @@ export const __APP_CONST__: AppStatus = {
   id: '__APP_ID__',
   name: '__APP_NAME__',
   port: __APP_PORT__,
-  summary: '__ONE_OR_TWO_SENTENCES_ON_WHERE_THE_APP_STANDS__',
+  summary: '__WHO_USES_THE_APP_AND_WHAT_IT_COVERS_THEN_WHAT_MAINLY_HOLDS_IT_BACK__',
   modules: [
     {
       id: 'auth',

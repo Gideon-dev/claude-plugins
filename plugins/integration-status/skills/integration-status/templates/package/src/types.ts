@@ -143,7 +143,12 @@ export interface AppStatus {
   name: string;
   /** Local dev port, shown in the header. */
   port: number;
-  /** One or two sentences: where the app stands overall. */
+  /**
+   * The app's opening paragraph: who uses it and what it covers, in the
+   * reader's words, then one line on what mainly holds it back. Not the
+   * module counts, the status rules, per-module detail or file links: the
+   * page already shows those.
+   */
   summary: string;
   modules: ReadonlyArray<Module>;
 }
