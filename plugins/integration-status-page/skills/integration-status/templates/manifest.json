@@ -1,0 +1,194 @@
+{
+  "$comment": "Which template files are the plugin's (stamped in the repo's lock and replaced by an update) and which are the repo's (copied once at setup, never touched again). Every file under templates/ must be in one list. root: \"package\" is the integration-status package, \"ui\" the folder the page components go in.",
+  "plugin": [
+    {
+      "template": "package/src/types.ts",
+      "root": "package",
+      "path": "src/types.ts",
+      "layer": "core"
+    },
+    {
+      "template": "package/src/labels.ts",
+      "root": "package",
+      "path": "src/labels.ts",
+      "layer": "core"
+    },
+    {
+      "template": "package/src/report.ts",
+      "root": "package",
+      "path": "src/report.ts",
+      "layer": "core"
+    },
+    {
+      "template": "package/src/evidence.ts",
+      "root": "package",
+      "path": "src/evidence.ts",
+      "layer": "core"
+    },
+    {
+      "template": "package/src/render-doc.ts",
+      "root": "package",
+      "path": "src/render-doc.ts",
+      "layer": "core"
+    },
+    {
+      "template": "package/scripts/load-ts.mjs",
+      "root": "package",
+      "path": "scripts/load-ts.mjs",
+      "layer": "core"
+    },
+    {
+      "template": "package/scripts/write-doc.mjs",
+      "root": "package",
+      "path": "scripts/write-doc.mjs",
+      "layer": "core"
+    },
+    {
+      "template": "ui/integration-status-ask-card.tsx",
+      "root": "ui",
+      "path": "integration-status-ask-card.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-badges.tsx",
+      "root": "ui",
+      "path": "integration-status-badges.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-check-list.tsx",
+      "root": "ui",
+      "path": "integration-status-check-list.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-coverage.tsx",
+      "root": "ui",
+      "path": "integration-status-coverage.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-evidence.tsx",
+      "root": "ui",
+      "path": "integration-status-evidence.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-key.tsx",
+      "root": "ui",
+      "path": "integration-status-key.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-logs.tsx",
+      "root": "ui",
+      "path": "integration-status-logs.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-module-detail.tsx",
+      "root": "ui",
+      "path": "integration-status-module-detail.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-module-grid.tsx",
+      "root": "ui",
+      "path": "integration-status-module-grid.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-module-list.tsx",
+      "root": "ui",
+      "path": "integration-status-module-list.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-page.tsx",
+      "root": "ui",
+      "path": "integration-status-page.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-text.tsx",
+      "root": "ui",
+      "path": "integration-status-text.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-tool-button.tsx",
+      "root": "ui",
+      "path": "integration-status-tool-button.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "ui/integration-status-view-switch.tsx",
+      "root": "ui",
+      "path": "integration-status-view-switch.tsx",
+      "layer": "page"
+    },
+    {
+      "template": "smoke/app-down.ts",
+      "root": "package",
+      "path": "smoke/app-down.ts",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/auth.setup.ts",
+      "root": "package",
+      "path": "smoke/auth.setup.ts",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/helpers.ts",
+      "root": "package",
+      "path": "smoke/helpers.ts",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/playwright.config.ts",
+      "root": "package",
+      "path": "smoke/playwright.config.ts",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/reporter.ts",
+      "root": "package",
+      "path": "smoke/reporter.ts",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/run.mjs",
+      "root": "package",
+      "path": "smoke/run.mjs",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/schedule.mjs",
+      "root": "package",
+      "path": "smoke/schedule.mjs",
+      "layer": "smoke"
+    },
+    {
+      "template": "smoke/gitignore.template",
+      "root": "package",
+      "path": "smoke/.gitignore",
+      "layer": "smoke"
+    }
+  ],
+  "repo": [
+    "app-route/page.tsx",
+    "claude-md-section.md",
+    "hook-config.json",
+    "package/package.json",
+    "package/tsconfig.json",
+    "package/src/data/app.ts.template",
+    "package/src/data/apps.ts",
+    "package/src/data/asks.ts",
+    "package/src/data/evidence.ts",
+    "smoke/env.example",
+    "smoke/sign-in.ts",
+    "smoke/asks/example.probe.ts.template",
+    "smoke/modules/example.smoke.ts.template"
+  ]
+}

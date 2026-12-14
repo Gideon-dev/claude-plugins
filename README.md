@@ -540,7 +540,11 @@ plugins/integration-status-page/
       writing.md                 how to word modules, asks and checks
       upgrade-v2.md              v1 → v2, stage by stage
       hook-config.md             per-repo hook settings
+    scripts/
+      stamp.mjs                  stamp a repo with the version and a lock; --check
+      lib.mjs                    manifest, lock and fingerprints
     templates/
+      manifest.json              which templates are the plugin's and which the repo's
       package/                   the typed package (types, labels, report, evidence, doc)
       ui/                        the page's components
       app-route/                 the /integration-status route
@@ -552,6 +556,7 @@ What the scaffold puts in your repo:
 
 ```
 packages/integration-status/
+  integration-status.lock.json   fingerprints of the plugin's files, by stamp.mjs
   scripts/write-doc.mjs          pnpm status:doc
   src/
     types.ts  labels.ts  report.ts  evidence.ts  render-doc.ts

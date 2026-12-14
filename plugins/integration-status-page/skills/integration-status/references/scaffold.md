@@ -4,7 +4,7 @@ Templates are in `../templates/` (relative to this file). Copy them, fill the pl
 
 ## What is whose
 
-The repo owns `src/data/` (including `apps.ts`), `smoke/sign-in.ts`, its checks (`smoke/asks/`, `smoke/modules/`), `smoke/.env`, `package.json`, `tsconfig.json` and each app's route. Everything else copied from the templates is the plugin's: keep the repo's changes out of it, so a plugin update can replace it. When a plugin file has to change for this repo, change the template in the plugin instead.
+`templates/manifest.json` lists which template files are the plugin's and which the repo's. The repo owns `src/data/` (including `apps.ts`), `smoke/sign-in.ts`, its checks (`smoke/asks/`, `smoke/modules/`), `smoke/.env`, `package.json`, `tsconfig.json` and each app's route. Everything else copied from the templates is the plugin's: keep the repo's changes out of it, so a plugin update can replace it. When a plugin file has to change for this repo, change the template in the plugin instead.
 
 ## Placeholders
 
@@ -70,6 +70,7 @@ Copy `templates/package/` there. Then:
 
 - `pnpm status:doc` then `pnpm status:doc --check` (exit 0), `pnpm lint`, `pnpm check-types` (or the repo's equivalents).
 - Start one app with `INTEGRATION_STATUS_PAGE=on` and open `/integration-status`; without the flag it must 404. Try the list and the grid, a status tab, the "waiting on" filter, and the two header icons: the logs panel (smoke layer) and the "How to read this page" panel.
+- **Stamp the repo.** Format the copied files with the repo's formatter first (the commit hook would change them after the stamp otherwise), then run `node <skill dir>/scripts/stamp.mjs` from the repo root (`--package` / `--ui` if the package or the page components live elsewhere). It writes `packages/integration-status/integration-status.lock.json` (each plugin file, fingerprinted) and sets `integrationStatus.plugin` to this plugin's version. Commit the lock with the package. After the commit, `stamp.mjs --check` must show every file `unchanged`.
 - Commit as the repo's rules say (for example `feat(integration-status): add the integration status package and page`), asking first if required.
 
 ## 6. The smoke layer (optional: ask first)
@@ -88,5 +89,7 @@ Ask once: "Add the smoke layer (Playwright checks that test what the data claims
 - Do **not** run `pnpm status:schedule`. It is each developer's own choice; mention that it exists.
 
 Verify: `pnpm status:smoke` runs and writes `smoke/.last-run.json`; `git status` shows nothing from it. `pnpm status:smoke --record` writes `src/data/evidence.ts`; `pnpm status:doc` then `--check` exits 0 (or names a status to change: change it). The page shows the Checks tab and a badge on the checked module and ask. Search `evidence.ts` for the token and for any response field: neither may be there.
+
+Stamp again (`stamp.mjs`, after formatting) so the lock covers the smoke files.
 
 Commit: `feat(integration-status): add the smoke layer`.

@@ -1,0 +1,182 @@
+/**
+ * Shared by stamp.mjs and update.mjs: the template manifest, the repo's
+ * lock and version stamp, and file fingerprints. Node 18+, no dependencies.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SKILL_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const TEMPLATES = join(SKILL_DIR, 'templates');
+const PLUGIN_JSON = resolve(SKILL_DIR, '../../.claude-plugin/plugin.json');
+
+export const LOCK_NAME = 'integration-status.lock.json';
+export const DEFAULT_ROOTS = {
+  package: 'packages/integration-status',
+  ui: 'packages/ui/src/components',
+};
+
+/** The installed plugin's version, from its plugin.json. */
+export function pluginVersion() {
+  return JSON.parse(readFileSync(PLUGIN_JSON, 'utf8')).version;
+}
+
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+}
+
+/**
+ * templates/manifest.json, checked: every template file must be in exactly
+ * one list, so a new template can't ship without saying whose it is.
+ */
+export function loadManifest() {
+  const manifest = JSON.parse(
+    readFileSync(join(TEMPLATES, 'manifest.json'), 'utf8'),
+  );
+  const listed = [
+    ...manifest.plugin.map((entry) => entry.template),
+    ...manifest.repo,
+  ];
+  const onDisk = walk(TEMPLATES)
+    .map((path) => relative(TEMPLATES, path).split(sep).join('/'))
+    .filter((path) => path !== 'manifest.json');
+  const unlisted = onDisk.filter((path) => !listed.includes(path));
+  const twice = listed.filter((path, i) => listed.indexOf(path) !== i);
+  const gone = listed.filter((path) => !onDisk.includes(path));
+  if (unlisted.length || twice.length || gone.length) {
+    throw new Error(
+      [
+        'templates/manifest.json is out of step with templates/:',
+        ...unlisted.map((p) => `  not listed: ${p}`),
+        ...twice.map((p) => `  listed twice: ${p}`),
+        ...gone.map((p) => `  listed but missing: ${p}`),
+      ].join('\n'),
+    );
+  }
+  return manifest;
+}
+
+/**
+ * A file's fingerprint: sha256 of its text with line endings made LF, so a
+ * Windows checkout and a Linux one agree.
+ */
+export function fingerprint(text) {
+  return createHash('sha256')
+    .update(text.replace(/\r\n/g, '\n'))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+export function fingerprintFile(path) {
+  return existsSync(path) ? fingerprint(readFileSync(path, 'utf8')) : null;
+}
+
+/** Repo-relative, with forward slashes: the form the lock stores. */
+export function targetOf(entry, roots) {
+  return `${roots[entry.root]}/${entry.path}`;
+}
+
+export function packageJsonPath(repo, roots) {
+  return join(repo, roots.package, 'package.json');
+}
+
+export function readPackageJson(repo, roots) {
+  const path = packageJsonPath(repo, roots);
+  if (!existsSync(path)) {
+    throw new Error(
+      `No ${roots.package}/package.json. Pass --package if the integration-status package lives elsewhere.`,
+    );
+  }
+  const json = JSON.parse(readFileSync(path, 'utf8'));
+  if (!json.integrationStatus) {
+    throw new Error(
+      `${roots.package}/package.json has no "integrationStatus" field: the repo is on schema 1. Upgrade it first (references/upgrade-v2.md).`,
+    );
+  }
+  return json;
+}
+
+export function lockPath(repo, roots) {
+  return join(repo, roots.package, LOCK_NAME);
+}
+
+export function readLock(repo, roots) {
+  const path = lockPath(repo, roots);
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+}
+
+export function writeLock(repo, roots, files) {
+  const sorted = Object.fromEntries(
+    Object.entries(files).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  const lock = {
+    $comment:
+      'Written by the integration-status-page plugin. Each plugin file the repo holds, with a fingerprint of its content when the plugin last stamped it. An update replaces a file only while its fingerprint still matches. Do not edit by hand.',
+    roots,
+    files: sorted,
+  };
+  writeFileSync(lockPath(repo, roots), `${JSON.stringify(lock, null, 2)}\n`);
+}
+
+/**
+ * Sets integrationStatus.plugin in the package's package.json by editing
+ * the text, so the rest of the file keeps its formatting.
+ */
+export function stampVersion(repo, roots, version) {
+  const path = packageJsonPath(repo, roots);
+  const text = readFileSync(path, 'utf8');
+  const field = /("integrationStatus"\s*:\s*\{)([^{}]*?)(\})/;
+  const match = field.exec(text);
+  if (!match) throw new Error(`Can't find "integrationStatus" in ${path}`);
+  const [, open, body, close] = match;
+  let next;
+  if (/"plugin"\s*:/.test(body)) {
+    next = body.replace(/("plugin"\s*:\s*)"[^"]*"/, `$1"${version}"`);
+  } else {
+    // Insert it first, on its own line if the object spans lines.
+    const line = /^(\r?\n)([ \t]*)/.exec(body);
+    next = line
+      ? `${line[1]}${line[2]}"plugin": "${version}",${body}`
+      : ` "plugin": "${version}",${body}`;
+  }
+  const updated = text.replace(field, `${open}${next}${close}`);
+  JSON.parse(updated);
+  writeFileSync(path, updated);
+}
+
+/** The plugin entries for the layers the repo has installed. */
+export function installedEntries(manifest, layers) {
+  return manifest.plugin.filter((entry) => layers.includes(entry.layer));
+}
+
+/** Parses --name value pairs and bare --flags. */
+export function parseArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) continue;
+    const next = argv[i + 1];
+    if (next !== undefined && !next.startsWith('--')) {
+      args[arg.slice(2)] = next;
+      i += 1;
+    } else {
+      args[arg.slice(2)] = true;
+    }
+  }
+  return args;
+}
+
+/** Roots from the flags, else the lock, else the defaults. */
+export function rootsFrom(args, repo) {
+  const fromFlags = {
+    ...(typeof args.package === 'string' ? { package: args.package } : {}),
+    ...(typeof args.ui === 'string' ? { ui: args.ui } : {}),
+  };
+  const base = { ...DEFAULT_ROOTS, ...fromFlags };
+  const lock = readLock(repo, base);
+  return { ...DEFAULT_ROOTS, ...(lock?.roots ?? {}), ...fromFlags };
+}

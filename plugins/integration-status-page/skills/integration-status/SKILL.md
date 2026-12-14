@@ -24,6 +24,8 @@ Read `integrationStatus` in `packages/integration-status/package.json` (or the p
 | `"schema": 2` | **Maintain** |
 | `"schema": 2` and `"smoke"` in `layers` | **Maintain** and **Verify** |
 
+`integrationStatus.plugin` says which plugin version last stamped the repo's copies of the plugin's files; `integration-status.lock.json` beside it fingerprints them. No `plugin` field means the repo predates the stamp. `node <skill dir>/scripts/stamp.mjs --check` lists each plugin file as unchanged, edited, missing or not stamped, and writes nothing. Run it when a repo's plugin files are in question; stamp (without `--check`) only after setup or an update, as [references/scaffold.md](references/scaffold.md) says.
+
 Never upgrade a repo or add the smoke layer on your own initiative.
 
 ## Scaffold
